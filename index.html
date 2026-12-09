@@ -1,0 +1,4103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>EMOTIONSCAPE — Immersive Emotional Wellness Simulator</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #070b16;
+      --glass-bg: rgba(12, 18, 34, 0.72);
+      --glass-bg-strong: rgba(10, 15, 29, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-border-bright: rgba(255, 255, 255, 0.32);
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2dc;
+      --text-muted: #7d8bad;
+      --accent-blue: #7dd3fc;
+      --accent-violet: #c4b5fd;
+      --accent-gold: #fcd34d;
+      --accent-emerald: #6ee7b7;
+      --accent-rose: #fda4af;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      --font-serif: 'Georgia', 'Times New Roman', serif;
+      --shadow-glow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      --transition-smooth: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* A-Frame Fullscreen Canvas */
+    #scene-wrapper {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    a-scene {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Hide default A-Frame VR button so we control it cleanly */
+    .a-enter-vr { display: none !important; }
+
+    /* Cinematic Transition Curtain */
+    #transition-curtain {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: radial-gradient(circle at center, #0e162c 0%, #03050c 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s ease;
+    }
+    #transition-curtain.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .curtain-orb {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(167,139,250,0.9), rgba(56,189,248,0.2));
+      box-shadow: 0 0 40px rgba(139, 92, 246, 0.6);
+      animation: pulseOrb 2s ease-in-out infinite;
+    }
+    .curtain-label {
+      font-size: 1rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      text-align: center;
+      padding: 0 24px;
+    }
+
+    @keyframes pulseOrb {
+      0%, 100% { transform: scale(0.92); opacity: 0.7; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+
+    /* Welcome Overlay */
+    #welcome-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(ellipse at 50% 35%, rgba(30, 41, 82, 0.42) 0%, rgba(5, 8, 18, 0.78) 100%);
+      backdrop-filter: blur(4px);
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+    #welcome-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #welcome-particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .w-particle {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.85), rgba(147,197,253,0));
+      animation: floatParticle linear infinite;
+    }
+    @keyframes floatParticle {
+      0% { transform: translateY(105vh) scale(0.7); opacity: 0; }
+      15% { opacity: 0.75; }
+      85% { opacity: 0.65; }
+      100% { transform: translateY(-10vh) scale(1.15); opacity: 0; }
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 18px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--glass-border);
+      font-size: 0.78rem;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--accent-blue);
+      margin-bottom: 26px;
+      position: relative;
+      z-index: 2;
+    }
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 12px var(--accent-emerald);
+    }
+
+    .welcome-card {
+      position: relative;
+      z-index: 2;
+      max-width: 720px;
+      text-align: center;
+      padding: 46px 40px;
+      border-radius: 28px;
+      background: linear-gradient(155deg, rgba(18, 27, 52, 0.72), rgba(9, 13, 27, 0.85));
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glow);
+      backdrop-filter: blur(18px);
+    }
+
+    .welcome-title {
+      font-size: clamp(2.1rem, 4.8vw, 3.6rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #ffffff 0%, #c7d2fe 55%, #7dd3fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 18px;
+    }
+
+    .welcome-subtitle {
+      font-size: clamp(1.02rem, 1.9vw, 1.28rem);
+      line-height: 1.65;
+      color: var(--text-secondary);
+      max-width: 540px;
+      margin: 0 auto 34px;
+      font-weight: 400;
+    }
+
+    .welcome-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 26px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      text-decoration: none;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--glass-border-bright);
+    }
+    .btn:active { transform: translateY(0); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1 0%, #38bdf8 100%);
+      border: none;
+      color: #ffffff;
+      padding: 16px 36px;
+      font-size: 1rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 12px 32px rgba(79, 70, 229, 0.42);
+    }
+    .btn-primary:hover {
+      box-shadow: 0 16px 40px rgba(56, 189, 248, 0.52);
+      filter: brightness(1.08);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: rgba(255, 255, 255, 0.16);
+      color: var(--text-secondary);
+    }
+    .btn-sm {
+      padding: 8px 15px;
+      font-size: 0.82rem;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+      color: #161106;
+      border: none;
+      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.35);
+    }
+    .btn-emerald {
+      background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+      color: #042016;
+      border: none;
+    }
+
+    .welcome-footer-links {
+      margin-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      transition: color 0.2s;
+    }
+    .link-btn:hover { color: var(--accent-blue); }
+
+    /* Emotional Check-In Modal */
+    #checkin-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 7, 16, 0.76);
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #checkin-modal.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: all;
+    }
+
+    .checkin-panel {
+      width: 100%;
+      max-width: 980px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 34px 36px 28px;
+      border-radius: 26px;
+      background: linear-gradient(160deg, rgba(16, 24, 48, 0.92), rgba(9, 13, 26, 0.96));
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glow);
+      transform: translateY(16px) scale(0.98);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #checkin-modal.active .checkin-panel {
+      transform: translateY(0) scale(1);
+    }
+
+    .checkin-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .checkin-header h2 {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+    .checkin-header p {
+      font-size: 0.98rem;
+      color: var(--text-secondary);
+      max-width: 600px;
+      margin: 0 auto;
+      line-height: 1.55;
+    }
+
+    .emotion-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 13px;
+      margin-bottom: 24px;
+    }
+
+    .emotion-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 18px 12px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      text-align: center;
+      overflow: hidden;
+    }
+    .emotion-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 25%, var(--card-glow, rgba(125,211,252,0.22)), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .emotion-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .emotion-card:hover::before { opacity: 0.65; }
+
+    .emotion-card.selected {
+      border-color: var(--card-accent, #7dd3fc);
+      background: rgba(255, 255, 255, 0.11);
+      box-shadow: 0 0 28px var(--card-glow, rgba(125,211,252,0.34)), inset 0 0 18px var(--card-glow, rgba(125,211,252,0.14));
+      transform: translateY(-3px) scale(1.02);
+    }
+    .emotion-card.selected::before { opacity: 1; }
+
+    .emotion-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--card-accent, #7dd3fc);
+      position: relative;
+      z-index: 1;
+      transition: transform 0.35s ease;
+    }
+    .emotion-card:hover .emotion-icon,
+    .emotion-card.selected .emotion-icon {
+      transform: scale(1.1);
+    }
+    .emotion-name {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      position: relative;
+      z-index: 1;
+    }
+    .emotion-tag {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      position: relative;
+      z-index: 1;
+    }
+    .emotion-check {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--card-accent, #7dd3fc);
+      color: #060913;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: var(--transition-smooth);
+    }
+    .emotion-card.selected .emotion-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .checkin-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .selection-info {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      flex: 1;
+      min-width: 240px;
+    }
+    .selection-info strong { color: var(--accent-blue); }
+    .checkin-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Multi-Emotion Chooser Banner / Modal */
+    #multi-chooser-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 350;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 7, 16, 0.8);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    #multi-chooser-modal.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: all;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 620px;
+      padding: 32px;
+      border-radius: 24px;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glow);
+    }
+    .modal-card h3 { font-size: 1.45rem; margin-bottom: 10px; }
+    .modal-card p { color: var(--text-secondary); line-height: 1.55; margin-bottom: 20px; font-size: 0.95rem; }
+
+    .space-option-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .space-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      text-align: left;
+      color: var(--text-primary);
+      font-family: inherit;
+    }
+    .space-option:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: var(--accent-blue);
+      transform: translateX(4px);
+    }
+
+    /* In-Experience Top Navigation HUD */
+    #experience-hud {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.5s ease;
+    }
+    #experience-hud.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .hud-top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .hud-space-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 0 8px;
+      color: #fff;
+    }
+    .hud-emotion-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .emotion-pill {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+    .emotion-pill.active-space {
+      background: rgba(125, 211, 252, 0.24);
+      border-color: var(--accent-blue);
+      color: #fff;
+    }
+    .emotion-pill:hover { background: rgba(255, 255, 255, 0.2); }
+
+    /* Center Desktop Crosshair Dot */
+    #desktop-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.15s ease, opacity 0.3s ease;
+    }
+    #experience-hud.active #desktop-reticle { opacity: 0.75; }
+
+    /* Experience Intro / Activity Helper Card (Bottom Left or Bottom Center) */
+    #activity-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      max-width: 410px;
+      width: calc(100% - 40px);
+      padding: 18px 20px;
+      border-radius: 20px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-glow);
+      pointer-events: auto;
+      transition: var(--transition-smooth);
+    }
+    #activity-panel.minimized .activity-body { display: none; }
+    .activity-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .activity-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent-blue);
+      letter-spacing: 0.03em;
+    }
+    .activity-body p {
+      font-size: 0.87rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+    .activity-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .activity-stat {
+      font-size: 0.82rem;
+      color: var(--accent-gold);
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    /* Floating Message Toast / Quote Card (Stars, Lanterns, Park, Grounding) */
+    #story-toast {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      max-width: 390px;
+      width: calc(100% - 48px);
+      padding: 20px 22px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgba(19, 27, 52, 0.88), rgba(10, 14, 29, 0.94));
+      border: 1px solid rgba(252, 211, 77, 0.35);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(16px);
+      pointer-events: auto;
+      opacity: 0;
+      transform: translateY(14px);
+      visibility: hidden;
+      transition: var(--transition-smooth);
+    }
+    #story-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+      visibility: visible;
+    }
+    .story-quote {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 1.05rem;
+      line-height: 1.55;
+      color: #fef3c7;
+      margin-bottom: 12px;
+    }
+    .story-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    /* Desktop On-Screen Movement Pad (subtle bottom-right when toast hidden, or toggleable) */
+    #desktop-move-hint {
+      position: absolute;
+      top: 76px;
+      left: 20px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(10, 15, 29, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    /* Drawers & Modals: Audio, Pause, Controls, Ending, Safety */
+    .overlay-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 7, 16, 0.74);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .overlay-modal.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: all;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #7dd3fc;
+      cursor: pointer;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .control-box {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .control-box h4 {
+      font-size: 0.86rem;
+      color: var(--accent-blue);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .control-box ul {
+      list-style: none;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* Ending Reflection Card */
+    .ending-card {
+      max-width: 600px;
+      text-align: center;
+      padding: 40px 34px;
+    }
+    .ending-quote {
+      font-family: var(--font-serif);
+      font-size: clamp(1.18rem, 2.3vw, 1.48rem);
+      line-height: 1.65;
+      color: #f8fafc;
+      margin: 18px 0 28px;
+    }
+
+    /* Safety Box */
+    .safety-box {
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(110, 231, 183, 0.08);
+      border: 1px solid rgba(110, 231, 183, 0.25);
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 4px; }
+
+    @media (max-width: 680px) {
+      .welcome-card { padding: 30px 20px; }
+      .checkin-panel { padding: 22px 18px; }
+      .emotion-grid { grid-template-columns: repeat(2, 1fr); }
+      #activity-panel { left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; }
+      #story-toast { right: 12px; left: 12px; bottom: auto; top: 80px; width: auto; max-width: none; }
+      #desktop-move-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cinematic Fade Transition Curtain -->
+  <div id="transition-curtain" aria-live="polite">
+    <div class="curtain-orb"></div>
+    <div class="curtain-label" id="curtain-text">Entering your space...</div>
+  </div>
+
+  <!-- A-Frame 3D / WebXR Scene -->
+  <div id="scene-wrapper">
+    <a-scene
+      id="emotionscape-scene"
+      renderer="antialias: true; colorManagement: true; highRefreshRate: true; foveationLevel: 2; physicallyCorrectLights: false"
+      vr-mode-ui="enabled: false"
+      webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
+      cursor="rayOrigin: mouse; fuse: false"
+      raycaster="objects: .interactive; far: 60"
+      emotionscape-engine
+    >
+      <a-assets id="scene-assets"></a-assets>
+
+      <!-- Active Environment Container (Lazy Built & Cleaned Up) -->
+      <a-entity id="world-container"></a-entity>
+
+      <!-- Pooled Destruction / Effect Container -->
+      <a-entity id="fx-pool-container"></a-entity>
+
+      <!-- Player Rig: Desktop + Meta Quest 3S WebXR -->
+      <a-entity id="rig" position="0 0 0">
+        <a-camera
+          id="main-camera"
+          position="0 1.6 0"
+          look-controls="pointerLockEnabled: false; magicWindowTrackingEnabled: true"
+          wasd-controls="acceleration: 20"
+          fov="72"
+        >
+          <!-- Subtle VR Gaze Fallback Ring (Visible in VR when no controllers active) -->
+          <a-ring
+            id="vr-gaze-cursor"
+            visible="false"
+            position="0 0 -1.2"
+            radius-inner="0.008"
+            radius-outer="0.015"
+            material="color: #ffffff; shader: flat; opacity: 0.75"
+          ></a-ring>
+          <!-- Held Object Anchor (for Rage Room / Lanterns) -->
+          <a-entity id="desktop-hand-anchor" position="0 -0.18 -1.05"></a-entity>
+        </a-camera>
+
+        <!-- Meta Quest 3S Left & Right Controllers -->
+        <a-entity
+          id="left-hand"
+          laser-controls="hand: left; model: true"
+          raycaster="objects: .interactive; far: 30; lineColor: #7dd3fc; lineOpacity: 0.75"
+          quest-controller="hand: left"
+        >
+          <a-entity id="left-hand-anchor" position="0 0 -0.15"></a-entity>
+          <!-- Subtle VR Wrist Menu Pill -->
+          <a-box id="vr-wrist-menu-btn" position="0 0.065 0.05" rotation="-45 0 0" width="0.09" height="0.032" depth="0.015" material="shader: flat; color: #1e2948; opacity: 0.9; transparent: true" class="interactive">
+            <a-text value="MENU" align="center" position="0 0 0.01" width="0.45" color="#7dd3fc"></a-text>
+          </a-box>
+        </a-entity>
+
+        <a-entity
+          id="right-hand"
+          laser-controls="hand: right; model: true"
+          raycaster="objects: .interactive; far: 30; lineColor: #c4b5fd; lineOpacity: 0.75"
+          quest-controller="hand: right"
+        >
+          <a-entity id="right-hand-anchor" position="0 0 -0.15"></a-entity>
+        </a-entity>
+      </a-entity>
+
+      <!-- 3D Floating VR Menu & Check-In Root (Active & Raycastable inside VR Headset) -->
+      <a-entity id="vr-ui-root" visible="false" position="0 1.45 -1.85"></a-entity>
+    </a-scene>
+  </div>
+
+  <!-- 1. OPENING SCREEN -->
+  <section id="welcome-screen" aria-label="Welcome Screen">
+    <div id="welcome-particles"></div>
+    <div class="brand-badge">
+      <span class="brand-dot"></span>
+      <span>EMOTIONSCAPE • WEBXR WELLNESS</span>
+    </div>
+    <div class="welcome-card">
+      <h1 class="welcome-title">Welcome to Your World.</h1>
+      <p class="welcome-subtitle">
+        Whatever you're feeling right now, there's a space for you here.
+      </p>
+      <div class="welcome-actions">
+        <button class="btn btn-primary" id="btn-explore">EXPLORE YOUR EMOTIONS</button>
+        <button class="btn" id="btn-welcome-vr" title="Enter VR on Meta Quest 3S">Enter VR Mode</button>
+      </div>
+      <div class="welcome-footer-links">
+        <button class="link-btn" id="btn-welcome-controls">Desktop &amp; VR Controls</button>
+        <button class="link-btn" id="btn-welcome-audio">Audio Preferences</button>
+        <button class="link-btn" id="btn-welcome-safety">Wellness &amp; Support Info</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. EMOTIONAL CHECK-IN POPUP -->
+  <section id="checkin-modal" aria-label="Emotional Check-In">
+    <div class="checkin-panel">
+      <div class="checkin-header">
+        <h2>How are you feeling today?</h2>
+        <p>
+          Take a moment. You don't have to explain anything. Just choose what feels closest to your experience right now.
+        </p>
+      </div>
+
+      <div class="emotion-grid" id="emotion-grid"></div>
+
+      <div class="checkin-summary">
+        <div class="selection-info" id="selection-info">
+          Select one or multiple emotions, or skip to enter a calm sanctuary.
+        </div>
+        <div class="checkin-buttons">
+          <button class="btn btn-ghost" id="btn-checkin-back">Back</button>
+          <button class="btn" id="btn-checkin-skip">Skip</button>
+          <button class="btn btn-primary" id="btn-checkin-continue" style="padding: 13px 28px; font-size: 0.92rem;">
+            Continue
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. MULTI-EMOTION SPACE CHOOSER -->
+  <section id="multi-chooser-modal" aria-label="Choose Starting Space">
+    <div class="modal-card">
+      <h3>Your Personalized Emotional Journey</h3>
+      <p id="multi-chooser-desc">
+        You selected multiple feelings. We'll blend elements from each into your experience. Which space would you like to enter first?
+      </p>
+      <div class="space-option-list" id="multi-space-options"></div>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn btn-ghost btn-sm" id="btn-multi-back">Change Emotions</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. IN-EXPERIENCE HUD -->
+  <div id="experience-hud">
+    <div id="desktop-reticle"></div>
+
+    <div class="hud-top-bar">
+      <div class="hud-group">
+        <span class="hud-space-title" id="hud-space-title">Sanctuary</span>
+        <div class="hud-emotion-pills" id="hud-emotion-pills"></div>
+      </div>
+
+      <div class="hud-group">
+        <button class="btn btn-sm" id="btn-hud-home" title="Return to Welcome">Home</button>
+        <button class="btn btn-sm" id="btn-hud-emotions" title="Change Emotions">Emotions</button>
+        <button class="btn btn-sm" id="btn-hud-pause" title="Pause (ESC)">Pause</button>
+        <button class="btn btn-sm" id="btn-hud-audio" title="Audio Settings">Audio</button>
+        <button class="btn btn-sm" id="btn-hud-controls" title="Controls Guide">Controls</button>
+        <button class="btn btn-sm" id="btn-hud-restart" title="Restart Space">Restart</button>
+        <button class="btn btn-sm btn-emerald" id="btn-hud-complete" title="Reflect & Complete">Complete Moment</button>
+        <button class="btn btn-sm" id="btn-hud-vr" title="Enter / Exit VR">VR</button>
+      </div>
+    </div>
+
+    <div id="desktop-move-hint">
+      Drag mouse to look • Click to interact • WASD / Arrows to move • Space for action • ESC to pause
+    </div>
+
+    <!-- Activity Guide & Environment Specific Actions -->
+    <div id="activity-panel">
+      <div class="activity-head">
+        <span class="activity-title" id="activity-title">Welcome</span>
+        <button class="btn btn-sm btn-ghost" id="btn-toggle-activity" style="padding:4px 10px;">Hide</button>
+      </div>
+      <div class="activity-body">
+        <div class="activity-stat" id="activity-stat" style="display:none;"></div>
+        <p id="activity-desc"></p>
+        <div class="activity-controls" id="activity-controls"></div>
+      </div>
+    </div>
+
+    <!-- Story / Quote / Grounding Toast -->
+    <div id="story-toast">
+      <div class="story-quote" id="story-quote"></div>
+      <div class="story-actions" id="story-actions"></div>
+    </div>
+  </div>
+
+  <!-- 5. AUDIO SETTINGS MODAL -->
+  <div class="overlay-modal" id="audio-modal">
+    <div class="modal-card">
+      <h3>Sound &amp; Atmosphere</h3>
+      <p>Customize music and ambient environmental audio. All sounds fade smoothly and stay gentle.</p>
+
+      <div class="slider-row">
+        <div class="slider-label"><span>Music Volume</span><span id="val-music-vol">70%</span></div>
+        <input type="range" id="slider-music-vol" min="0" max="100" value="70" />
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-label"><span>Nature &amp; Effects Volume</span><span id="val-sfx-vol">75%</span></div>
+        <input type="range" id="slider-sfx-vol" min="0" max="100" value="75" />
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-top:20px;">
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-sm" id="btn-audio-mute">Mute All</button>
+          <button class="btn btn-sm" id="btn-audio-pause">Pause Audio</button>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-audio-close">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. PAUSE MODAL -->
+  <div class="overlay-modal" id="pause-modal">
+    <div class="modal-card" style="text-align:center; max-width:480px;">
+      <h3>Experience Paused</h3>
+      <p>Take your time. Everything here waits gently for you.</p>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+        <button class="btn btn-primary" id="btn-pause-resume">Resume Experience</button>
+        <button class="btn" id="btn-pause-restart">Restart Current Space</button>
+        <button class="btn" id="btn-pause-emotions">Change Emotions</button>
+        <button class="btn" id="btn-pause-audio">Audio Settings</button>
+        <button class="btn" id="btn-pause-safety">Wellness &amp; Support Info</button>
+        <button class="btn btn-ghost" id="btn-pause-home">Exit to Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. DESKTOP & VR CONTROLS GUIDE -->
+  <div class="overlay-modal" id="controls-modal">
+    <div class="modal-card" style="max-width:720px;">
+      <h3>Controls &amp; Accessibility Guide</h3>
+      <p>EMOTIONSCAPE supports both standalone Meta Quest 3S WebXR and standard desktop browsers (seated or standing).</p>
+      <div class="controls-grid">
+        <div class="control-box">
+          <h4>Desktop (Mouse &amp; Keyboard)</h4>
+          <ul>
+            <li><strong>Drag Mouse:</strong> Look around 360°</li>
+            <li><strong>Left Click:</strong> Select, grab, smash, or release</li>
+            <li><strong>WASD / Arrow Keys:</strong> Move peacefully</li>
+            <li><strong>Spacebar:</strong> Throw / Release / Primary action</li>
+            <li><strong>Mouse Wheel:</strong> Gentle zoom</li>
+            <li><strong>ESC:</strong> Pause or close panel</li>
+          </ul>
+        </div>
+        <div class="control-box">
+          <h4>Meta Quest 3S (WebXR)</h4>
+          <ul>
+            <li><strong>Laser Pointer + Trigger:</strong> Select &amp; interact</li>
+            <li><strong>Trigger Hold &amp; Release:</strong> Grab &amp; throw props</li>
+            <li><strong>Left Thumbstick:</strong> Smooth movement</li>
+            <li><strong>Right Thumbstick:</strong> Smooth / snap rotation</li>
+            <li><strong>B or Y Button:</strong> Toggle 3D VR Menu</li>
+            <li><strong>Seated Play:</strong> Supported everywhere</li>
+          </ul>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="btn btn-primary btn-sm" id="btn-controls-close">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. ENDING REFLECTION MODAL -->
+  <div class="overlay-modal" id="ending-modal">
+    <div class="modal-card ending-card">
+      <div class="brand-badge" style="margin-bottom:10px;">
+        <span class="brand-dot"></span>
+        <span id="ending-badge">A MOMENT FOR YOU</span>
+      </div>
+      <h3 id="ending-title">Closing Reflection</h3>
+      <p class="ending-quote" id="ending-message"></p>
+      <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:center;" id="ending-actions"></div>
+    </div>
+  </div>
+
+  <!-- 9. ACCESSIBILITY & EMOTIONAL SAFETY MODAL -->
+  <div class="overlay-modal" id="safety-modal">
+    <div class="modal-card" style="max-width:620px;">
+      <h3>Emotional Wellness &amp; Support Notice</h3>
+      <div class="safety-box">
+        <strong>Gentle Reminder:</strong> EMOTIONSCAPE is a creative emotional wellness and relaxation experience. It is <strong>not</strong> a medical device, diagnostic tool, or substitute for professional mental health care or human support.
+      </div>
+      <p>
+        Every activity is optional—you may pause, skip any prompt, lower the volume, or step away whenever you wish. There are no flashing lights, forced breathing timers, or sudden loud sounds.
+      </p>
+      <p>
+        If you are carrying heavy distress, please consider reaching out to a trusted friend, family member, or qualified healthcare professional. If you ever feel in immediate danger or crisis, please contact your local emergency services or a crisis helpline right away (such as <strong>988</strong> in the US/Canada, <strong>111</strong> in the UK, or <strong>findahelpline.com</strong> worldwide).
+      </p>
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="btn btn-primary btn-sm" id="btn-safety-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================================
+     1. EMOTION & ENVIRONMENT CONFIGURATION
+     ============================================================================ */
+  const EMOTIONS = [
+    {
+      id: 'stress',
+      name: 'Stress',
+      tag: 'Release tension',
+      env: 'stress',
+      accent: '#f59e0b',
+      glow: 'rgba(245, 158, 11, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>'
+    },
+    {
+      id: 'anxiety',
+      name: 'Anxiety',
+      tag: 'Find calm',
+      env: 'anxiety',
+      accent: '#818cf8',
+      glow: 'rgba(129, 140, 248, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>'
+    },
+    {
+      id: 'loneliness',
+      name: 'Loneliness',
+      tag: 'Share light',
+      env: 'loneliness',
+      accent: '#fbbf24',
+      glow: 'rgba(251, 191, 36, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M12 2v2M4.9 4.9l1.4 1.4M19.1 4.9l-1.4 1.4M12 6a5 5 0 0 1 3 9v2H9v-2a5 5 0 0 1 3-9Z"/></svg>'
+    },
+    {
+      id: 'depression',
+      name: 'Depression',
+      tag: 'Gentle nature',
+      env: 'depression',
+      accent: '#34d399',
+      glow: 'rgba(52, 211, 153, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22V8M12 8C12 4.5 9 2 5 2c0 4 2.5 7 7 6ZM12 12c0-3.5 3-6 7-6 0 4-2.5 7-7 6Z"/></svg>'
+    },
+    {
+      id: 'panic',
+      name: 'Panic',
+      tag: 'Slow grounding',
+      env: 'panic',
+      accent: '#67e8f9',
+      glow: 'rgba(103, 232, 249, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>'
+    },
+    {
+      id: 'anger',
+      name: 'Anger / Rage',
+      tag: 'Transform energy',
+      env: 'anger',
+      accent: '#fb7185',
+      glow: 'rgba(251, 113, 133, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c2 4 6 6 6 11a6 6 0 1 1-12 0c0-2.5 1-4.5 2.5-6 0 2 1.5 3 2.5 3 0-3 1-6 1-8Z"/></svg>'
+    },
+    {
+      id: 'sadness',
+      name: 'Sadness',
+      tag: 'Warm lanterns',
+      env: 'loneliness',
+      accent: '#93c5fd',
+      glow: 'rgba(147, 197, 253, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>'
+    },
+    {
+      id: 'fear',
+      name: 'Fear',
+      tag: 'Safe night sky',
+      env: 'anxiety',
+      accent: '#a5b4fc',
+      glow: 'rgba(165, 180, 252, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>'
+    },
+    {
+      id: 'overwhelmed',
+      name: 'Overwhelmed',
+      tag: 'Quiet space',
+      env: 'panic',
+      accent: '#7dd3fc',
+      glow: 'rgba(125, 211, 252, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>'
+    },
+    {
+      id: 'exhausted',
+      name: 'Exhausted',
+      tag: 'Restful park',
+      env: 'depression',
+      accent: '#86efac',
+      glow: 'rgba(134, 239, 172, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15a5 5 0 0 1 10 0"/></svg>'
+    },
+    {
+      id: 'empty',
+      name: 'Empty / Numb',
+      tag: 'Gentle spark',
+      env: 'loneliness',
+      accent: '#cbd5e1',
+      glow: 'rgba(203, 213, 225, 0.32)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/></svg>'
+    },
+    {
+      id: 'happy',
+      name: 'Happy / Peaceful',
+      tag: 'Savor beauty',
+      env: 'depression',
+      accent: '#fde047',
+      glow: 'rgba(253, 224, 71, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>'
+    },
+    {
+      id: 'unsure',
+      name: "I'm not sure",
+      tag: 'Open sanctuary',
+      env: 'loneliness',
+      accent: '#c4b5fd',
+      glow: 'rgba(196, 181, 253, 0.35)',
+      icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8L4 8.8h6.1z"/></svg>'
+    }
+  ];
+
+  const ENVIRONMENTS = {
+    stress: {
+      id: 'stress',
+      title: 'The Rage Room',
+      subtitle: 'Safe Virtual Tension Release',
+      intro: 'Pick up virtual bottles, ceramics, crates, or tension cubes and hurl them at the target zones. All destruction stays safely virtual.',
+      ending: "You've given yourself space to release some tension. Take a moment to breathe. You don't have to carry everything at once.",
+      peacefulFollowup: 'anxiety'
+    },
+    anxiety: {
+      id: 'anxiety',
+      title: 'A Starlit Sanctuary',
+      subtitle: 'Calm Night Sky & Piano',
+      intro: 'Look at glowing constellation stars for comforting thoughts, touch stars to create ripples, sit by the reflective lake, or try the optional breathing orb.',
+      ending: "Even the darkest night has stars. You don't need to figure everything out right now. Just take this moment for yourself."
+    },
+    depression: {
+      id: 'depression',
+      title: 'Walk Through a Living Park',
+      subtitle: 'Golden Hour Nature Sanctuary',
+      intro: 'Explore at your own pace with no goals or pressure. Meet friendly rabbits, deer, butterflies, birds, ducks, and squirrels, or rest on the lakeside bench.',
+      ending: "You don't need to accomplish everything today. Sometimes showing up for yourself is enough. Take life one small step at a time."
+    },
+    loneliness: {
+      id: 'loneliness',
+      title: 'The Lantern of Hope',
+      subtitle: 'Twilight Lantern Festival',
+      intro: 'Approach any glowing paper lantern to reveal its message, then release it into the starry sky. Watch the world brighten with every lantern you lift.',
+      ending: "Your light matters. Even if today feels quiet, your story is still unfolding. You deserve connection, and you don't have to face everything alone."
+    },
+    panic: {
+      id: 'panic',
+      title: 'The Quiet Horizon',
+      subtitle: 'Gentle Morning Shore',
+      intro: 'Rest by the calm morning ocean. Observe the steady waves, or try the gentle 5-4-3-2-1 sensory grounding guide one step at a time.',
+      ending: "You are here, in this moment. Take things one step at a time. You can pause whenever you need."
+    },
+    anger: {
+      id: 'anger',
+      title: 'Flowing Energy Sanctuary',
+      subtitle: 'Transform & Release',
+      intro: 'Touch the glowing energy spheres to transform intense embers into peaceful streams of cool flowing light over the luminous river.',
+      ending: "Your feelings deserve to be acknowledged. You can choose what to do with them, one moment at a time."
+    }
+  };
+
+  const LANTERN_QUOTES = [
+    "You are not forgotten, even on the days you feel invisible.",
+    "Your presence matters more than you know.",
+    "You deserve connection, kindness, and love.",
+    "This chapter is not your entire story.",
+    "Even when the world feels distant, your light still exists.",
+    "You don't have to be surrounded by people to have value.",
+    "There is still so much beauty waiting to find you.",
+    "You deserve to feel seen, heard, and understood.",
+    "Small moments can become beautiful beginnings.",
+    "You are worthy of companionship and genuine connection.",
+    "Your quiet resilience is a form of strength.",
+    "Somewhere ahead, people will be grateful they met you."
+  ];
+
+  const STAR_MESSAGES = [
+    "You do not have to solve tomorrow tonight.",
+    "Your nervous system is allowed to rest here.",
+    "This moment is safe. Just notice the quiet sky.",
+    "Thoughts are passing clouds; you are the vast sky behind them.",
+    "Breathing gently is enough for right now.",
+    "You have survived every heavy moment before this one.",
+    "Let your shoulders soften just a little bit.",
+    "It is okay to take things slowly."
+  ];
+
+  const PARK_MESSAGES = [
+    "Notice the warm light resting on the leaves.",
+    "Even small steps forward count, and resting counts too.",
+    "Nature does not hurry, yet everything blooms in its season.",
+    "You are welcome here just as you are today.",
+    "Listening to the water and birds is a gentle gift to yourself."
+  ];
+
+  const GROUNDING_STEPS = [
+    { num: '5', title: 'Notice 5 things you can see', desc: 'Look slowly at the pale sky, the soft horizon, the ocean foam, the warm sand, or a smooth stone.' },
+    { num: '4', title: 'Notice 4 things you can feel', desc: 'Feel your feet or body resting steadily, the warmth of your hands, or the weight of your chair.' },
+    { num: '3', title: 'Notice 3 gentle sounds', desc: 'Listen to the slow rhythm of the waves, the soft ambient tone, and the quiet space around you.' },
+    { num: '2', title: 'Notice 2 comforting sensations', desc: 'Imagine cool sea air or warm morning sunlight resting gently on your shoulders.' },
+    { num: '1', title: 'Offer yourself 1 kind thought', desc: '"I am safe in this moment, and I can take today one gentle breath at a time."' }
+  ];
+
+  /* ============================================================================
+     2. GLOBAL APPLICATION STATE
+     ============================================================================ */
+  const AppState = {
+    selectedEmotions: new Set(),
+    activeSpacesQueue: [],
+    currentEnv: null,
+    secondaryEmotions: [],
+    paused: false,
+    inVR: false,
+    vrMenuOpen: false,
+    heldObject: null,
+    heldByHand: null, // 'desktop' | 'left' | 'right'
+    envCleanups: [],
+    envTickFn: null,
+    audioState: {
+      musicVol: 0.70,
+      sfxVol: 0.75,
+      muted: false,
+      paused: false
+    },
+    rageState: {
+      smashedCount: 0,
+      softened: false
+    },
+    lanternState: {
+      releasedCount: 0,
+      selectedLantern: null
+    },
+    groundingStep: 0
+  };
+
+  /* ============================================================================
+     3. PROCEDURAL TEXTURES & OBJECT POOLING HELPERS
+     ============================================================================ */
+  const TextureFactory = {
+    cache: {},
+    getGlowSprite() {
+      if (this.cache.glow) return this.cache.glow;
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.25, 'rgba(255,255,255,0.75)');
+      g.addColorStop(0.6, 'rgba(255,255,255,0.18)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(c);
+      this.cache.glow = tex;
+      return tex;
+    },
+    getConcreteTexture() {
+      if (this.cache.concrete) return this.cache.concrete;
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#262932';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2400; i++) {
+        const v = 30 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, 254, 254);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 8);
+      this.cache.concrete = tex;
+      return tex;
+    },
+    getWaterNormalHint() {
+      if (this.cache.water) return this.cache.water;
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#13203d';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 60; i++) {
+        ctx.fillStyle = 'rgba(180,215,255,0.045)';
+        ctx.beginPath();
+        ctx.ellipse(Math.random() * 256, Math.random() * 256, 25 + Math.random() * 35, 3 + Math.random() * 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 6);
+      this.cache.water = tex;
+      return tex;
+    }
+  };
+
+  /* ============================================================================
+     4. DYNAMIC PROCEDURAL AUDIO ENGINE (WEB AUDIO API)
+     ============================================================================ */
+  const AudioEngine = {
+    ctx: null,
+    masterGain: null,
+    musicGain: null,
+    ambienceGain: null,
+    sfxGain: null,
+    reverbInput: null,
+    activeNodes: [],
+    timers: [],
+    currentMode: null,
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.0;
+
+      // Gentle master limiter/lowpass to guarantee zero harsh peaks
+      const softFilter = this.ctx.createBiquadFilter();
+      softFilter.type = 'lowpass';
+      softFilter.frequency.value = 9500;
+
+      this.musicGain = this.ctx.createGain();
+      this.ambienceGain = this.ctx.createGain();
+      this.sfxGain = this.ctx.createGain();
+
+      // Lush warm stereo delay feedback loop for piano & chimes
+      const delayL = this.ctx.createDelay(1.0);
+      const delayR = this.ctx.createDelay(1.0);
+      delayL.delayTime.value = 0.36;
+      delayR.delayTime.value = 0.52;
+      const fbL = this.ctx.createGain();
+      const fbR = this.ctx.createGain();
+      fbL.gain.value = 0.34;
+      fbR.gain.value = 0.32;
+      const wetFilter = this.ctx.createBiquadFilter();
+      wetFilter.type = 'lowpass';
+      wetFilter.frequency.value = 2400;
+
+      this.reverbInput = this.ctx.createGain();
+      this.reverbInput.gain.value = 0.45;
+      this.reverbInput.connect(delayL);
+      this.reverbInput.connect(delayR);
+      delayL.connect(fbL); fbL.connect(delayR);
+      delayR.connect(fbR); fbR.connect(delayL);
+      delayL.connect(wetFilter);
+      delayR.connect(wetFilter);
+      wetFilter.connect(this.musicGain);
+
+      this.musicGain.connect(softFilter);
+      this.ambienceGain.connect(softFilter);
+      this.sfxGain.connect(softFilter);
+      softFilter.connect(this.masterGain);
+      this.masterGain.connect(this.ctx.destination);
+
+      this.applyVolumes();
+    },
+
+    applyVolumes() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const muted = AppState.audioState.muted || AppState.audioState.paused || AppState.paused;
+      const masterTarget = muted ? 0.0 : 0.32; // Safe gentle ceiling
+      this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.25);
+      this.musicGain.gain.setTargetAtTime(AppState.audioState.musicVol * 0.85, now, 0.2);
+      this.ambienceGain.gain.setTargetAtTime(AppState.audioState.sfxVol * 0.65, now, 0.2);
+      this.sfxGain.gain.setTargetAtTime(AppState.audioState.sfxVol * 0.9, now, 0.12);
+    },
+
+    stopAllEnvironmentAudio() {
+      this.timers.forEach(id => clearInterval(id));
+      this.timers = [];
+      this.activeNodes.forEach(node => {
+        try {
+          if (node.stop) node.stop();
+          if (node.disconnect) node.disconnect();
+        } catch (e) {}
+      });
+      this.activeNodes = [];
+      this.currentMode = null;
+    },
+
+    startEnvironment(envId, secondaryEnvs = []) {
+      this.init();
+      if (!this.ctx) return;
+      this.stopAllEnvironmentAudio();
+      this.currentMode = envId;
+
+      if (envId === 'stress') this._startStressAudio();
+      else if (envId === 'anxiety') this._startAnxietyAudio();
+      else if (envId === 'depression') this._startDepressionAudio();
+      else if (envId === 'loneliness') this._startLonelinessAudio();
+      else if (envId === 'panic') this._startPanicAudio();
+      else if (envId === 'anger') this._startAngerAudio();
+
+      // Adapt soundtrack subtly when multiple emotions are selected
+      if (secondaryEnvs && secondaryEnvs.length > 0) {
+        if (secondaryEnvs.includes('anxiety') && envId !== 'anxiety') {
+          this._createPadVoice([261.63, 329.63, 392.00], 'sine', 520, 0.035, 'music');
+        }
+        if (secondaryEnvs.includes('depression') && envId !== 'depression') {
+          this.timers.push(setInterval(() => {
+            if (this.currentMode === envId && !AppState.paused && !AppState.audioState.muted && Math.random() < 0.5) {
+              this._playBirdChirp();
+            }
+          }, 5500));
+        }
+        if (secondaryEnvs.includes('loneliness') && envId !== 'loneliness') {
+          this.timers.push(setInterval(() => {
+            if (this.currentMode === envId && !AppState.paused && !AppState.audioState.muted) {
+              this._playPianoNote(523.25, 3.2, 0.055);
+            }
+          }, 6400));
+        }
+      }
+
+      this.applyVolumes();
+    },
+
+    _createNoiseBuffer(seconds = 3, brown = false) {
+      const sr = this.ctx.sampleRate;
+      const len = sr * seconds;
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        if (brown) {
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 3.0;
+        } else {
+          data[i] = white * 0.4;
+        }
+      }
+      return buf;
+    },
+
+    _createPadVoice(freqs, type = 'sine', filterFreq = 650, gainAmt = 0.08, targetBus = 'music') {
+      const bus = targetBus === 'ambience' ? this.ambienceGain : this.musicGain;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = filterFreq;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.001;
+      g.gain.linearRampToValueAtTime(gainAmt, this.ctx.currentTime + 2.5);
+      filter.connect(g);
+      g.connect(bus);
+      this.activeNodes.push(filter, g);
+
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.value = f;
+        osc.detune.value = (idx % 2 === 0 ? -4 : 4);
+        osc.connect(filter);
+        osc.start();
+        this.activeNodes.push(osc);
+      });
+      return { filter, gain: g };
+    },
+
+    _playPianoNote(freq, dur = 2.8, vol = 0.14) {
+      if (!this.ctx || AppState.paused || AppState.audioState.paused || AppState.audioState.muted) return;
+      const now = this.ctx.currentTime;
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      osc1.type = 'triangle';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1900, now);
+      filter.frequency.exponentialRampToValueAtTime(420, now + dur * 0.8);
+
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(vol, now + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+      const overtoneGain = this.ctx.createGain();
+      overtoneGain.gain.value = 0.18;
+
+      osc1.connect(filter);
+      osc2.connect(overtoneGain);
+      overtoneGain.connect(filter);
+      filter.connect(env);
+      env.connect(this.musicGain);
+      env.connect(this.reverbInput);
+
+      osc1.start(now); osc2.start(now);
+      osc1.stop(now + dur + 0.1); osc2.stop(now + dur + 0.1);
+    },
+
+    _startStressAudio() {
+      // Soft industrial low room ambience
+      this._createPadVoice([55, 82.41, 110], 'triangle', 220, 0.09, 'ambience');
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this._createNoiseBuffer(3, true);
+      noise.loop = true;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 180; f.Q.value = 0.8;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.06;
+      noise.connect(f); f.connect(g); g.connect(this.ambienceGain);
+      noise.start();
+      this.activeNodes.push(noise, f, g);
+    },
+
+    _startAnxietyAudio() {
+      // Warm Fmaj9 ambient pad + gentle wind + water + original calming piano melody
+      this._createPadVoice([174.61, 220.00, 261.63, 329.63, 392.00], 'sine', 620, 0.075, 'music');
+      this._createWindAndWater(0.045, 0.03);
+      // Original peaceful piano motif (F Lydian / Pentatonic)
+      const motif = [349.23, 440.00, 523.25, 659.25, 587.33, 440.00, 392.00, 523.25, 659.25, 783.99, 659.25, 523.25];
+      let step = 0;
+      const playStep = () => {
+        if (this.currentMode !== 'anxiety') return;
+        const note = motif[step % motif.length];
+        this._playPianoNote(note, 3.6, 0.12);
+        if (step % 4 === 0) this._playPianoNote(note * 0.5, 4.4, 0.08);
+        step++;
+      };
+      setTimeout(playStep, 700);
+      this.timers.push(setInterval(playStep, 2200));
+    },
+
+    _startDepressionAudio() {
+      // Warm acoustic piano + cheerful gentle birdsong + flowing stream
+      this._createPadVoice([196.00, 246.94, 293.66, 369.99], 'sine', 700, 0.055, 'music');
+      this._createWindAndWater(0.03, 0.055);
+      const chords = [
+        [293.66, 369.99, 440.00, 587.33],
+        [246.94, 293.66, 369.99, 493.88],
+        [196.00, 246.94, 293.66, 440.00],
+        [220.00, 293.66, 329.63, 440.00]
+      ];
+      let idx = 0;
+      const arpeggio = () => {
+        if (this.currentMode !== 'depression') return;
+        const ch = chords[idx % chords.length];
+        ch.forEach((f, n) => setTimeout(() => this._playPianoNote(f, 2.5, 0.095), n * 340));
+        idx++;
+      };
+      setTimeout(arpeggio, 600);
+      this.timers.push(setInterval(arpeggio, 4600));
+
+      // Procedural birdsong chirps
+      this.timers.push(setInterval(() => {
+        if (this.currentMode !== 'depression' || AppState.paused || AppState.audioState.muted) return;
+        if (Math.random() > 0.65) return;
+        this._playBirdChirp();
+      }, 2600));
+    },
+
+    _startLonelinessAudio() {
+      // Emotional cinematic warm strings/pad + delicate bell notes
+      this._createPadVoice([130.81, 196.00, 246.94, 329.63], 'sine', 780, 0.085, 'music');
+      this._createWindAndWater(0.04, 0.02);
+      const scale = [392.00, 493.88, 523.25, 659.25, 783.99, 587.33];
+      let step = 0;
+      const playBell = () => {
+        if (this.currentMode !== 'loneliness') return;
+        const f = scale[(step + Math.floor(Math.random() * 2)) % scale.length];
+        this._playPianoNote(f, 4.2, 0.11);
+        step++;
+      };
+      setTimeout(playBell, 800);
+      this.timers.push(setInterval(playBell, 2700));
+    },
+
+    _startPanicAudio() {
+      // Minimal ultra-calm drone + rhythmic ocean waves (no sudden transitions)
+      this._createPadVoice([130.81, 196.00], 'sine', 420, 0.06, 'music');
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this._createNoiseBuffer(4, true);
+      noise.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 380;
+      const waveGain = this.ctx.createGain();
+      waveGain.gain.value = 0.05;
+
+      // Slow ocean swell LFO (8 second cycle)
+      const lfo = this.ctx.createOscillator();
+      lfo.frequency.value = 0.12;
+      const lfoAmt = this.ctx.createGain();
+      lfoAmt.gain.value = 0.045;
+      lfo.connect(lfoAmt);
+      lfoAmt.connect(waveGain.gain);
+
+      noise.connect(filter);
+      filter.connect(waveGain);
+      waveGain.connect(this.ambienceGain);
+      noise.start(); lfo.start();
+      this.activeNodes.push(noise, filter, waveGain, lfo, lfoAmt);
+    },
+
+    _startAngerAudio() {
+      // Deep resonant fifth drone shifting smoothly with harmonic chimes
+      this._angerPad = this._createPadVoice([98.00, 146.83, 196.00, 293.66], 'triangle', 340, 0.09, 'music');
+      this._createWindAndWater(0.03, 0.045);
+    },
+
+    _createWindAndWater(windLvl, waterLvl) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this._createNoiseBuffer(4, true);
+      noise.loop = true;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 0.7;
+      const g = this.ctx.createGain();
+      g.gain.value = windLvl + waterLvl;
+      noise.connect(f); f.connect(g); g.connect(this.ambienceGain);
+      noise.start();
+      this.activeNodes.push(noise, f, g);
+    },
+
+    _playBirdChirp() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const count = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < count; i++) {
+        const t = now + i * 0.14;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const base = 2200 + Math.random() * 1100;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(base, t);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.32, t + 0.06);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.9, t + 0.11);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.038, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        osc.connect(g); g.connect(this.ambienceGain);
+        osc.start(t); osc.stop(t + 0.13);
+      }
+    },
+
+    /* Interactive Sound Effects */
+    playThrow() {
+      if (!this.ctx || AppState.audioState.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.18);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.2);
+    },
+
+    playShatter(kind = 'glass') {
+      if (!this.ctx || AppState.audioState.muted) return;
+      const now = this.ctx.currentTime;
+      // Crisp percussive burst
+      const src = this.ctx.createBufferSource();
+      src.buffer = this._createNoiseBuffer(0.45, false);
+      const f = this.ctx.createBiquadFilter();
+      f.type = kind === 'wood' ? 'lowpass' : 'highpass';
+      f.frequency.value = kind === 'wood' ? 620 : (kind === 'ceramic' ? 1600 : 2800);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.24, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      src.connect(f); f.connect(g); g.connect(this.sfxGain);
+      src.start(now);
+
+      // Crystalline / resonant fragments
+      const pingCount = kind === 'glass' ? 5 : 3;
+      for (let i = 0; i < pingCount; i++) {
+        const t = now + i * 0.032;
+        const osc = this.ctx.createOscillator();
+        const pg = this.ctx.createGain();
+        osc.type = kind === 'wood' ? 'triangle' : 'sine';
+        const baseFreq = kind === 'wood' ? 140 + Math.random() * 90 : (kind === 'ceramic' ? 750 + Math.random() * 700 : 1800 + Math.random() * 2100);
+        osc.frequency.setValueAtTime(baseFreq, t);
+        pg.gain.setValueAtTime(0.07, t);
+        pg.gain.exponentialRampToValueAtTime(0.0008, t + 0.18);
+        osc.connect(pg); pg.connect(this.sfxGain);
+        osc.start(t); osc.stop(t + 0.2);
+      }
+    },
+
+    playChime(freq = 523.25) {
+      if (!this.ctx || AppState.audioState.muted) return;
+      this._playPianoNote(freq, 2.8, 0.13);
+      this._playPianoNote(freq * 1.5, 2.2, 0.07);
+    },
+
+    playLanternRelease(count = 1) {
+      if (!this.ctx || AppState.audioState.muted) return;
+      const notes = [392.00, 493.88, 587.33, 783.99];
+      notes.forEach((f, i) => {
+        setTimeout(() => this._playPianoNote(f * (1 + Math.min(count, 5) * 0.02), 3.4, 0.11), i * 110);
+      });
+    },
+
+    playEnergyTransform(progress = 0.5) {
+      if (!this.ctx || AppState.audioState.muted) return;
+      if (this._angerPad) {
+        this._angerPad.filter.frequency.setTargetAtTime(340 + progress * 900, this.ctx.currentTime, 0.8);
+      }
+      this._playPianoNote(329.63 + progress * 220, 3.2, 0.14);
+      this._playPianoNote(493.88 + progress * 260, 3.6, 0.09);
+    }
+  };
+
+  /* ============================================================================
+     5. SHARED SCENE / FX POOL & HELPERS
+     ============================================================================ */
+  const FXPool = {
+    shards: [],
+    sparks: [],
+    initialized: false,
+
+    init(poolParent) {
+      if (this.initialized) return;
+      this.initialized = true;
+      // Pool 45 lightweight shard meshes for Rage Room
+      for (let i = 0; i < 45; i++) {
+        const el = document.createElement('a-tetrahedron');
+        el.setAttribute('radius', '0.09');
+        el.setAttribute('visible', 'false');
+        el.setAttribute('material', 'color: #7dd3fc; roughness: 0.2; metalness: 0.15; opacity: 0.9; transparent: true');
+        poolParent.appendChild(el);
+        this.shards.push({
+          el,
+          active: false,
+          pos: new THREE.Vector3(),
+          vel: new THREE.Vector3(),
+          rot: new THREE.Vector3(),
+          life: 0
+        });
+      }
+      // Pool 28 glowing spark spheres for stars/lanterns/energy
+      for (let i = 0; i < 28; i++) {
+        const el = document.createElement('a-sphere');
+        el.setAttribute('radius', '0.045');
+        el.setAttribute('segments-width', '6');
+        el.setAttribute('segments-height', '5');
+        el.setAttribute('visible', 'false');
+        el.setAttribute('material', 'shader: flat; color: #fde68a; transparent: true; opacity: 0.9');
+        poolParent.appendChild(el);
+        this.sparks.push({
+          el,
+          active: false,
+          pos: new THREE.Vector3(),
+          vel: new THREE.Vector3(),
+          life: 0,
+          maxLife: 1.5
+        });
+      }
+    },
+
+    spawnShards(origin, color = '#7dd3fc', count = 12) {
+      let spawned = 0;
+      for (const s of this.shards) {
+        if (s.active) continue;
+        s.active = true;
+        s.life = 1.6 + Math.random() * 0.6;
+        s.pos.copy(origin);
+        s.vel.set((Math.random() - 0.5) * 6.5, 1.5 + Math.random() * 4.5, (Math.random() - 0.5) * 6.5);
+        s.rot.set(Math.random() * 8, Math.random() * 8, Math.random() * 8);
+        s.el.setAttribute('material', `color: ${color}; roughness: 0.25; opacity: 0.92; transparent: true`);
+        s.el.object3D.position.copy(s.pos);
+        s.el.object3D.scale.setScalar(0.6 + Math.random() * 0.8);
+        s.el.setAttribute('visible', 'true');
+        spawned++;
+        if (spawned >= count) break;
+      }
+    },
+
+    spawnSparks(origin, color = '#fde68a', count = 10, upward = 1.2) {
+      let spawned = 0;
+      for (const sp of this.sparks) {
+        if (sp.active) continue;
+        sp.active = true;
+        sp.maxLife = 1.1 + Math.random() * 0.7;
+        sp.life = sp.maxLife;
+        sp.pos.copy(origin);
+        sp.vel.set((Math.random() - 0.5) * 2.2, upward + Math.random() * 1.8, (Math.random() - 0.5) * 2.2);
+        sp.el.setAttribute('material', `shader: flat; color: ${color}; transparent: true; opacity: 0.95`);
+        sp.el.object3D.position.copy(sp.pos);
+        sp.el.setAttribute('visible', 'true');
+        spawned++;
+        if (spawned >= count) break;
+      }
+    },
+
+    tick(dt) {
+      for (const s of this.shards) {
+        if (!s.active) continue;
+        s.life -= dt;
+        if (s.life <= 0) {
+          s.active = false;
+          s.el.setAttribute('visible', 'false');
+          continue;
+        }
+        s.vel.y -= 9.8 * dt;
+        s.pos.addScaledVector(s.vel, dt);
+        if (s.pos.y < 0.06) {
+          s.pos.y = 0.06;
+          s.vel.y = Math.abs(s.vel.y) * 0.42;
+          s.vel.x *= 0.76;
+          s.vel.z *= 0.76;
+        }
+        s.el.object3D.position.copy(s.pos);
+        s.el.object3D.rotation.x += s.rot.x * dt;
+        s.el.object3D.rotation.y += s.rot.y * dt;
+        if (s.life < 0.4) {
+          s.el.object3D.scale.setScalar(Math.max(0.01, s.life * 2));
+        }
+      }
+
+      for (const sp of this.sparks) {
+        if (!sp.active) continue;
+        sp.life -= dt;
+        if (sp.life <= 0) {
+          sp.active = false;
+          sp.el.setAttribute('visible', 'false');
+          continue;
+        }
+        sp.pos.addScaledVector(sp.vel, dt);
+        sp.vel.multiplyScalar(0.985);
+        sp.el.object3D.position.copy(sp.pos);
+        const ratio = sp.life / sp.maxLife;
+        sp.el.object3D.scale.setScalar(0.3 + ratio * 0.9);
+      }
+    },
+
+    resetAll() {
+      this.shards.forEach(s => { s.active = false; s.el.setAttribute('visible', 'false'); });
+      this.sparks.forEach(sp => { sp.active = false; sp.el.setAttribute('visible', 'false'); });
+    }
+  };
+
+  function makeEl(tag, attrs = {}, parent = null) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, v);
+    }
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+
+  function refreshRaycasters() {
+    const els = [
+      document.getElementById('emotionscape-scene'),
+      document.getElementById('left-hand'),
+      document.getElementById('right-hand')
+    ];
+    els.forEach(el => {
+      if (el && el.components && el.components.raycaster) {
+        el.components.raycaster.refreshObjects();
+      }
+    });
+  }
+
+  /* ============================================================================
+     6. SIX PURPOSE-BUILT 3D ENVIRONMENTS + WELCOME VOID
+     ============================================================================ */
+  const Environments = {
+
+    /* Subtle Ambient Welcome Void */
+    buildWelcomeVoid(container) {
+      makeEl('a-sky', { color: '#060a18' }, container);
+      makeEl('a-entity', { light: 'type: ambient; color: #7c89b8; intensity: 0.7' }, container);
+      const pts = this._createStarPoints(450, 38, ['#7dd3fc', '#c4b5fd', '#fde68a', '#ffffff'], 0.22);
+      container.object3D.add(pts);
+      return (dt, t) => {
+        pts.rotation.y = t * 0.015;
+        pts.rotation.x = Math.sin(t * 0.1) * 0.03;
+      };
+    },
+
+    /* ------------------------------------------------------------------------
+       EXPERIENCE 01: STRESS – THE RAGE ROOM
+       ------------------------------------------------------------------------ */
+    buildRageRoom(container) {
+      AppState.rageState.smashedCount = 0;
+      AppState.rageState.softened = false;
+
+      makeEl('a-sky', { color: '#11141c' }, container);
+      const ambLight = makeEl('a-entity', { light: 'type: ambient; color: #b8c2d9; intensity: 0.65' }, container);
+      const mainLight = makeEl('a-entity', { light: 'type: point; color: #ffcf8b; intensity: 1.5; distance: 26', position: '0 4.6 -1.5' }, container);
+      const fillLight = makeEl('a-entity', { light: 'type: point; color: #60a5fa; intensity: 0.9; distance: 22', position: '-4 3.4 -4.5' }, container);
+
+      // Textured Concrete Floor
+      const floor = makeEl('a-plane', {
+        position: '0 0 -2', rotation: '-90 0 0', width: '16', height: '16',
+        material: 'color: #343946; roughness: 0.9; metalness: 0.1'
+      }, container);
+      floor.addEventListener('loaded', () => {
+        const mesh = floor.getObject3D('mesh');
+        if (mesh) { mesh.material.map = TextureFactory.getConcreteTexture(); mesh.material.needsUpdate = true; }
+      });
+
+      // Industrial Room Walls & Ceiling Trusses
+      const wallMat = 'color: #1f2430; roughness: 0.85; metalness: 0.25';
+      makeEl('a-box', { position: '0 3 -8.5', width: '16', height: '6', depth: '0.4', material: wallMat }, container); // Back
+      makeEl('a-box', { position: '-7.5 3 -2', width: '0.4', height: '6', depth: '14', material: wallMat }, container); // Left
+      makeEl('a-box', { position: '7.5 3 -2', width: '0.4', height: '6', depth: '14', material: wallMat }, container);  // Right
+      makeEl('a-box', { position: '0 3 5', width: '16', height: '6', depth: '0.4', material: wallMat }, container);   // Behind user
+      makeEl('a-box', { position: '0 6 -2', width: '16', height: '0.3', depth: '14', material: 'color: #151922' }, container);
+
+      // Steel Ceiling Beams & Cage Lamps
+      [-5, -2, 1].forEach(z => {
+        makeEl('a-box', { position: `0 5.65 ${z}`, width: '15', height: '0.22', depth: '0.28', material: 'color: #2f3747; metalness: 0.6' }, container);
+        makeEl('a-cylinder', { position: `0 5.15 ${z}`, radius: '0.26', height: '0.35', material: 'color: #fbbf24; emissive: #f59e0b; emissiveIntensity: 0.8; wireframe: true' }, container);
+      });
+
+      // Amber Hazard Accent Strips
+      makeEl('a-box', { position: '0 0.15 -8.25', width: '14.8', height: '0.16', depth: '0.06', material: 'color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.5' }, container);
+
+      // Designated Target Boards on Back Wall
+      const targets = [
+        { x: -3.2, y: 2.3, color: '#f59e0b', label: 'RELEASE ZONE' },
+        { x: 0,    y: 2.5, color: '#fb7185', label: 'STRIKE TARGET' },
+        { x: 3.2,  y: 2.3, color: '#38bdf8', label: 'LET IT OUT' }
+      ];
+      const targetRings = [];
+      targets.forEach(tg => {
+        const panel = makeEl('a-entity', { position: `${tg.x} ${tg.y} -8.15`, class: 'interactive' }, container);
+        makeEl('a-circle', { radius: '1.15', material: `color: #181d29; roughness: 0.6`, class: 'interactive' }, panel);
+        const outerRing = makeEl('a-ring', { 'radius-inner': '0.92', 'radius-outer': '1.08', position: '0 0 0.02', material: `shader: flat; color: ${tg.color}` }, panel);
+        makeEl('a-ring', { 'radius-inner': '0.48', 'radius-outer': '0.62', position: '0 0 0.02', material: `shader: flat; color: ${tg.color}; opacity: 0.85` }, panel);
+        makeEl('a-text', { value: tg.label, align: 'center', position: '0 -1.35 0.05', width: '4', color: '#e2e8f0' }, panel);
+        targetRings.push({ pos: new THREE.Vector3(tg.x, tg.y, -8.15), ring: outerRing, color: tg.color, pulse: 0 });
+
+        // Clicking a target when empty-handed throws a virtual energy ball at it!
+        panel.addEventListener('click', () => {
+          if (AppState.heldObject) {
+            throwHeldObjectAt(new THREE.Vector3(tg.x, tg.y, -8.15));
+          } else {
+            spawnAndThrowTensionOrb(new THREE.Vector3(tg.x, tg.y, -8.15), tg.color);
+          }
+        });
+      });
+
+      // Interactive In-Room 3D "RESTOCK ROOM" Button on Pedestal
+      const restockBtn = makeEl('a-box', {
+        position: '-3.8 1.05 -1.6', width: '0.9', height: '0.28', depth: '0.5',
+        material: 'color: #f59e0b; emissive: #b45309; emissiveIntensity: 0.45',
+        class: 'interactive'
+      }, container);
+      makeEl('a-cylinder', { position: '-3.8 0.45 -1.6', radius: '0.22', height: '0.9', material: 'color: #2c3444' }, container);
+      makeEl('a-text', { value: 'RESTOCK\nPROPS', align: 'center', position: '0 0.25 0', rotation: '-35 30 0', width: '2.6', color: '#fff' }, restockBtn);
+
+      // Tables & Shelves for Destructible Props
+      const propGroup = makeEl('a-entity', { id: 'rage-props' }, container);
+      const projectiles = [];
+      const activeProps = [];
+
+      const spawnProps = () => {
+        while (propGroup.firstChild) propGroup.removeChild(propGroup.firstChild);
+        projectiles.length = 0;
+        activeProps.length = 0;
+
+        // Two sturdy industrial workbenches in front of the user
+        const benches = [
+          { x: -1.6, z: -2.4, w: 2.3 },
+          { x: 1.7,  z: -2.4, w: 2.3 },
+          { x: 0,    z: -4.2, w: 3.8 }
+        ];
+        benches.forEach(b => {
+          makeEl('a-box', { position: `${b.x} 0.85 ${b.z}`, width: b.w, height: '0.1', depth: '0.95', material: 'color: #3b4252; metalness: 0.4' }, propGroup);
+          makeEl('a-box', { position: `${b.x - b.w/2 + 0.15} 0.42 ${b.z}`, width: '0.12', height: '0.84', depth: '0.75', material: 'color: #202530' }, propGroup);
+          makeEl('a-box', { position: `${b.x + b.w/2 - 0.15} 0.42 ${b.z}`, width: '0.12', height: '0.84', depth: '0.75', material: 'color: #202530' }, propGroup);
+        });
+
+        const items = [
+          // Glass vases / bottles
+          { kind: 'glass', shape: 'cylinder', x: -2.2, y: 1.15, z: -2.4, r: 0.13, h: 0.48, color: '#38bdf8' },
+          { kind: 'glass', shape: 'cylinder', x: -1.6, y: 1.15, z: -2.3, r: 0.14, h: 0.52, color: '#34d399' },
+          { kind: 'glass', shape: 'sphere',   x: -1.0, y: 1.12, z: -2.45, r: 0.21, color: '#67e8f9' },
+          // Ceramic pots / plates
+          { kind: 'ceramic', shape: 'cylinder', x: 1.1, y: 1.08, z: -2.4, r: 0.2, h: 0.34, color: '#f8fafc' },
+          { kind: 'ceramic', shape: 'dodecahedron', x: 1.7, y: 1.12, z: -2.35, r: 0.22, color: '#fca5a5' },
+          { kind: 'ceramic', shape: 'cylinder', x: 2.3, y: 1.08, z: -2.45, r: 0.18, h: 0.36, color: '#fde68a' },
+          // Crates & tension blocks on back bench
+          { kind: 'wood', shape: 'box', x: -1.2, y: 1.16, z: -4.2, w: 0.48, h: 0.48, d: 0.48, color: '#c28b59' },
+          { kind: 'wood', shape: 'box', x: -0.3, y: 1.16, z: -4.15, w: 0.45, h: 0.45, d: 0.45, color: '#b45309' },
+          { kind: 'glass', shape: 'box', x: 0.6, y: 1.16, z: -4.2, w: 0.42, h: 0.42, d: 0.42, color: '#a78bfa' },
+          { kind: 'ceramic', shape: 'box', x: 1.45, y: 1.16, z: -4.2, w: 0.46, h: 0.46, d: 0.46, color: '#fb7185' },
+          // Stacked boxes on right floor
+          { kind: 'wood', shape: 'box', x: 4.1, y: 0.38, z: -3.2, w: 0.7, h: 0.7, d: 0.7, color: '#a16207' },
+          { kind: 'wood', shape: 'box', x: 4.1, y: 1.08, z: -3.2, w: 0.56, h: 0.56, d: 0.56, color: '#ca8a04' },
+          // Virtual furniture props (stools & retro monitor)
+          { kind: 'wood', shape: 'cylinder', x: -3.4, y: 0.35, z: -3.4, r: 0.28, h: 0.65, color: '#9a6b42' },
+          { kind: 'wood', shape: 'cylinder', x: 3.1, y: 0.35, z: -4.2, r: 0.28, h: 0.65, color: '#855836' },
+          { kind: 'glass', shape: 'box', x: 2.3, y: 1.2, z: -4.2, w: 0.55, h: 0.45, d: 0.42, color: '#38bdf8' }
+        ];
+
+        items.forEach(it => {
+          let el;
+          const mat = it.kind === 'glass'
+            ? `color: ${it.color}; opacity: 0.72; transparent: true; roughness: 0.1; metalness: 0.2`
+            : `color: ${it.color}; roughness: 0.65; metalness: 0.08`;
+
+          if (it.shape === 'cylinder') {
+            el = makeEl('a-cylinder', { position: `${it.x} ${it.y} ${it.z}`, radius: it.r, height: it.h, 'segments-radial': 10, material: mat, class: 'interactive' }, propGroup);
+          } else if (it.shape === 'sphere') {
+            el = makeEl('a-sphere', { position: `${it.x} ${it.y} ${it.z}`, radius: it.r, 'segments-width': 10, 'segments-height': 8, material: mat, class: 'interactive' }, propGroup);
+          } else if (it.shape === 'dodecahedron') {
+            el = makeEl('a-dodecahedron', { position: `${it.x} ${it.y} ${it.z}`, radius: it.r, material: mat, class: 'interactive' }, propGroup);
+          } else {
+            el = makeEl('a-box', { position: `${it.x} ${it.y} ${it.z}`, width: it.w, height: it.h, depth: it.d, material: mat, class: 'interactive' }, propGroup);
+          }
+
+          el._propData = {
+            kind: it.kind,
+            color: it.color,
+            broken: false,
+            flying: false,
+            vel: new THREE.Vector3()
+          };
+          activeProps.push(el);
+
+          el.addEventListener('click', (evt) => {
+            if (el._propData.broken || AppState.inVR) return;
+            evt.stopPropagation();
+            if (AppState.heldObject && AppState.heldObject !== el) {
+              const targetPos = new THREE.Vector3();
+              el.object3D.getWorldPosition(targetPos);
+              throwHeldObjectAt(targetPos);
+            } else if (!AppState.heldObject) {
+              grabObject(el, 'desktop');
+            } else {
+              throwHeldObjectForward();
+            }
+          });
+        });
+
+        refreshRaycasters();
+      };
+
+      const breakProp = (el) => {
+        const d = el._propData;
+        if (!d || d.broken) return;
+        d.broken = true;
+        d.flying = false;
+        const pos = new THREE.Vector3();
+        el.object3D.getWorldPosition(pos);
+        FXPool.spawnShards(pos, d.color, 13);
+        FXPool.spawnSparks(pos, '#fde68a', 6, 1.4);
+        AudioEngine.playShatter(d.kind);
+        el.setAttribute('visible', 'false');
+        el.classList.remove('interactive');
+
+        AppState.rageState.smashedCount++;
+        UI.updateActivityStat(`Tension Released: ${AppState.rageState.smashedCount} items`);
+        if (AppState.rageState.smashedCount === 6 && !AppState.rageState.softened) {
+          UI.showToast("Great release! Feel free to keep going, restock the room, or soften the lights whenever you're ready.", [
+            { label: 'Soften Lights & Breathe', fn: () => softenRageRoom() },
+            { label: 'Keep Going', fn: () => UI.hideToast() }
+          ]);
+        }
+      };
+
+      const grabObject = (el, hand) => {
+        if (!el._propData || el._propData.broken) return;
+        AppState.heldObject = el;
+        AppState.heldByHand = hand;
+        const anchorId = hand === 'left' ? 'left-hand-anchor' : (hand === 'right' ? 'right-hand-anchor' : 'desktop-hand-anchor');
+        const anchor = document.getElementById(anchorId);
+        if (anchor) {
+          anchor.object3D.attach(el.object3D);
+          el.object3D.position.set(0, 0, 0);
+        }
+        UI.updateActivityStat('Holding prop — Click anywhere or press SPACE to throw!');
+      };
+
+      const launchProjectile = (el, velocity) => {
+        AppState.heldObject = null;
+        AppState.heldByHand = null;
+        propGroup.object3D.attach(el.object3D);
+        el._propData.flying = true;
+        el._propData.vel.copy(velocity);
+        projectiles.push(el);
+        AudioEngine.playThrow();
+      };
+
+      const throwHeldObjectForward = (customVel = null) => {
+        const el = AppState.heldObject;
+        if (!el) return;
+        let dir;
+        if (customVel) {
+          dir = customVel;
+        } else {
+          const cam = document.getElementById('main-camera').object3D;
+          dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+          dir.y += 0.16;
+          dir.normalize().multiplyScalar(14.5);
+        }
+        launchProjectile(el, dir);
+        UI.updateActivityStat(`Tension Released: ${AppState.rageState.smashedCount} items`);
+      };
+
+      const throwHeldObjectAt = (targetPos) => {
+        const el = AppState.heldObject;
+        if (!el) return;
+        const startPos = new THREE.Vector3();
+        el.object3D.getWorldPosition(startPos);
+        const dir = targetPos.clone().sub(startPos);
+        const dist = dir.length();
+        dir.normalize().multiplyScalar(Math.max(11, Math.min(18, dist * 2.1)));
+        dir.y += 1.4;
+        launchProjectile(el, dir);
+        UI.updateActivityStat(`Tension Released: ${AppState.rageState.smashedCount} items`);
+      };
+
+      const spawnAndThrowTensionOrb = (targetPos, color) => {
+        const orb = makeEl('a-dodecahedron', { radius: '0.2', material: `color: ${color}; emissive: ${color}; emissiveIntensity: 0.4`, class: 'interactive' }, propGroup);
+        const camPos = new THREE.Vector3();
+        document.getElementById('main-camera').object3D.getWorldPosition(camPos);
+        orb.object3D.position.set(camPos.x, camPos.y - 0.15, camPos.z - 0.4);
+        orb._propData = { kind: 'glass', color, broken: false, flying: true, vel: new THREE.Vector3() };
+        const dir = targetPos.clone().sub(orb.object3D.position).normalize().multiplyScalar(15);
+        dir.y += 1.1;
+        orb._propData.vel.copy(dir);
+        projectiles.push(orb);
+        AudioEngine.playThrow();
+      };
+
+      const softenRageRoom = () => {
+        AppState.rageState.softened = true;
+        mainLight.setAttribute('light', 'color: #a5b4fc; intensity: 0.75');
+        fillLight.setAttribute('light', 'color: #67e8f9; intensity: 0.6');
+        ambLight.setAttribute('light', 'color: #93c5fd; intensity: 0.7');
+        AudioEngine.playChime(440);
+        UI.showEnding('stress');
+      };
+
+      restockBtn.addEventListener('click', () => {
+        spawnProps();
+        AudioEngine.playChime(523.25);
+        UI.updateActivityStat('Room restocked — ready whenever you are.');
+      });
+
+      // Dust particles
+      const dust = this._createStarPoints(140, 9, ['#fbbf24', '#94a3b8'], 0.09);
+      container.object3D.add(dust);
+
+      spawnProps();
+
+      // Expose hooks for keyboard Space & Quest triggers
+      AppState.rageHandlers = {
+        grabObject,
+        throwHeldObjectForward,
+        throwHeldObjectAt,
+        restock: spawnProps,
+        soften: softenRageRoom
+      };
+
+      return (dt, t) => {
+        dust.rotation.y = t * 0.02;
+        targetRings.forEach(tr => {
+          if (tr.pulse > 0) {
+            tr.pulse = Math.max(0, tr.pulse - dt * 2);
+            tr.ring.object3D.scale.setScalar(1 + tr.pulse * 0.28);
+          }
+        });
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          const d = p._propData;
+          if (!d || !d.flying || d.broken) {
+            projectiles.splice(i, 1);
+            continue;
+          }
+          d.vel.y -= 9.8 * dt;
+          p.object3D.position.addScaledVector(d.vel, dt);
+          p.object3D.rotation.x += 5 * dt;
+          p.object3D.rotation.z += 4 * dt;
+
+          const pos = p.object3D.position;
+          // Check prop-to-prop chain collisions
+          let hitOther = false;
+          for (const other of activeProps) {
+            if (other === p || !other._propData || other._propData.broken || other._propData.flying) continue;
+            const oPos = new THREE.Vector3();
+            other.object3D.getWorldPosition(oPos);
+            if (pos.distanceTo(oPos) < 0.52) {
+              breakProp(other);
+              hitOther = true;
+            }
+          }
+
+          if (hitOther || pos.y <= 0.16 || pos.z <= -8.05 || pos.x <= -7.1 || pos.x >= 7.1 || pos.z >= 4.6) {
+            // Pulse target board if hit near back wall
+            targetRings.forEach(tr => {
+              if (pos.distanceTo(tr.pos) < 1.5) {
+                tr.pulse = 1.0;
+                FXPool.spawnSparks(tr.pos, tr.color, 12, 0.8);
+              }
+            });
+            breakProp(p);
+            projectiles.splice(i, 1);
+          }
+        }
+      };
+    },
+
+    /* ------------------------------------------------------------------------
+       EXPERIENCE 02: ANXIETY – A STARLIT SANCTUARY
+       ------------------------------------------------------------------------ */
+    buildStarlitSanctuary(container) {
+      // Gradient Night Sky Dome
+      makeEl('a-sky', { color: '#070b1f' }, container);
+      makeEl('a-entity', { light: 'type: ambient; color: #7c89cc; intensity: 0.6' }, container);
+      makeEl('a-entity', { light: 'type: directional; color: #c7d2fe; intensity: 0.65', position: '-12 18 -20' }, container);
+
+      // Soft Atmospheric Fog
+      const sceneEl = document.getElementById('emotionscape-scene');
+      sceneEl.setAttribute('fog', 'type: exponential; color: #0c122e; density: 0.015');
+
+      // Moon & Halo
+      const moon = makeEl('a-sphere', { position: '-16 19 -34', radius: '2.4', 'segments-width': 16, 'segments-height': 12, material: 'shader: flat; color: #eef2ff' }, container);
+      makeEl('a-sphere', { position: '0 0 0', radius: '3.8', material: 'shader: flat; color: #93c5fd; transparent: true; opacity: 0.16' }, moon);
+
+      // 1,200+ Procedural Stars + Milky Way Diagonal Band
+      const starField = this._createStarPoints(950, 58, ['#ffffff', '#c7d2fe', '#bae6fd', '#fde68a'], 0.28);
+      const milkyWay = this._createMilkyWayBand(550, 52);
+      container.object3D.add(starField);
+      container.object3D.add(milkyWay);
+
+      // Distant Mountain Ring
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const r = 38 + (i % 3) * 4;
+        const h = 7 + (i % 4) * 3.2;
+        makeEl('a-cone', {
+          position: `${Math.cos(ang) * r} ${h * 0.45} ${Math.sin(ang) * r}`,
+          'radius-bottom': 10 + (i % 3) * 3,
+          'radius-top': 0.4,
+          height: h,
+          'segments-radial': 6,
+          material: 'color: #0e142d; roughness: 0.95'
+        }, container);
+      }
+
+      // Reflective Night Lake
+      const lake = makeEl('a-circle', {
+        position: '0 -0.05 -10', rotation: '-90 0 0', radius: '34', segments: 32,
+        material: 'color: #091532; roughness: 0.12; metalness: 0.72',
+        class: 'interactive'
+      }, container);
+      lake.addEventListener('loaded', () => {
+        const mesh = lake.getObject3D('mesh');
+        if (mesh) { mesh.material.map = TextureFactory.getWaterNormalHint(); mesh.material.needsUpdate = true; }
+      });
+
+      // Shoreline Meadow Bank & Wooden Dock
+      makeEl('a-circle', { position: '0 0.01 4.5', rotation: '-90 0 0', radius: '7.2', material: 'color: #0e1b2c; roughness: 0.95' }, container);
+      const dock = makeEl('a-box', {
+        position: '0 0.08 -1.8', width: '2.2', height: '0.14', depth: '4.4',
+        material: 'color: #3d2c22; roughness: 0.85', class: 'interactive'
+      }, container);
+      makeEl('a-text', { value: 'Sit by the Lake', align: 'center', position: '0 0.35 -1.4', width: '2.6', color: '#bae6fd' }, dock);
+      dock.addEventListener('click', () => {
+        const rig = document.getElementById('rig');
+        rig.object3D.position.set(0, -0.45, -3.2);
+        AudioEngine.playChime(392);
+        UI.showToast('Resting beside the still water. Watch the stars ripple above.', [
+          { label: 'Stand Back Up', fn: () => { rig.object3D.position.set(0, 0, 0); UI.hideToast(); } },
+          { label: 'Okay', fn: () => UI.hideToast() }
+        ]);
+      });
+
+      // Glowing Shoreline Flowers
+      const flowerColors = ['#7dd3fc', '#c4b5fd', '#6ee7b7', '#f9a8d4'];
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 1.4 - Math.PI * 0.2;
+        const rad = 3.2 + Math.random() * 2.8;
+        const x = Math.cos(ang) * rad;
+        const z = 2.5 + Math.sin(ang) * rad * 0.6;
+        const col = flowerColors[i % flowerColors.length];
+        makeEl('a-cylinder', { position: `${x} 0.14 ${z}`, radius: '0.018', height: '0.28', material: 'color: #1e463a' }, container);
+        makeEl('a-sphere', { position: `${x} 0.3 ${z}`, radius: '0.075', 'segments-width': 6, 'segments-height': 5, material: `shader: flat; color: ${col}` }, container);
+      }
+
+      // Interactive Constellation Message Stars & Touch-Ripple Stars
+      const rippleRings = [];
+      const spawnRipple = (pos, color = '#7dd3fc') => {
+        const ring = makeEl('a-ring', {
+          position: `${pos.x} ${pos.y} ${pos.z}`,
+          'radius-inner': '0.1', 'radius-outer': '0.2',
+          material: `shader: flat; color: ${color}; side: double; transparent: true; opacity: 0.9`
+        }, container);
+        ring.object3D.lookAt(0, 1.6, 0);
+        rippleRings.push({ el: ring, age: 0 });
+        FXPool.spawnSparks(pos, color, 8, 0.3);
+      };
+
+      STAR_MESSAGES.forEach((msg, idx) => {
+        const ang = -Math.PI * 0.8 + (idx / (STAR_MESSAGES.length - 1)) * Math.PI * 0.6;
+        const dist = 16 + (idx % 2) * 3;
+        const y = 5.5 + (idx % 3) * 2.5;
+        const x = Math.sin(ang) * dist;
+        const z = -Math.cos(ang) * dist;
+        const star = makeEl('a-octahedron', {
+          position: `${x} ${y} ${z}`, radius: '0.48',
+          material: 'shader: flat; color: #fde68a', class: 'interactive'
+        }, container);
+        makeEl('a-sphere', { radius: '0.85', material: 'shader: flat; color: #7dd3fc; transparent: true; opacity: 0.18' }, star);
+
+        let gazeTimer = null;
+        const reveal = () => {
+          const wp = new THREE.Vector3();
+          star.object3D.getWorldPosition(wp);
+          spawnRipple(wp, '#fde68a');
+          AudioEngine.playChime(523.25 + idx * 35);
+          UI.showToast(`"${msg}"`, [{ label: 'Close', fn: () => UI.hideToast() }]);
+        };
+        star.addEventListener('click', reveal);
+        star.addEventListener('mouseenter', () => {
+          star.object3D.scale.setScalar(1.35);
+          gazeTimer = setTimeout(reveal, 650);
+        });
+        star.addEventListener('mouseleave', () => {
+          star.object3D.scale.setScalar(1);
+          if (gazeTimer) { clearTimeout(gazeTimer); gazeTimer = null; }
+        });
+      });
+
+      // Touching Lake creates luminous water ripples
+      lake.addEventListener('click', (evt) => {
+        const pt = evt.detail && evt.detail.intersection ? evt.detail.intersection.point : new THREE.Vector3(0, 0, -6);
+        const ring = makeEl('a-ring', {
+          position: `${pt.x} 0.02 ${pt.z}`, rotation: '-90 0 0',
+          'radius-inner': '0.15', 'radius-outer': '0.26',
+          material: 'shader: flat; color: #93c5fd; transparent: true; opacity: 0.85'
+        }, container);
+        rippleRings.push({ el: ring, age: 0, flat: true });
+        AudioEngine.playChime(392 + Math.random() * 160);
+      });
+
+      // Slowly drifting translucent clouds
+      const clouds = [];
+      for (let i = 0; i < 6; i++) {
+        const c = makeEl('a-sphere', {
+          position: `${-24 + i * 10} ${12 + (i % 2) * 3} ${-26 - (i % 3) * 5}`,
+          scale: '5.5 1.1 2.4',
+          material: 'shader: flat; color: #312e81; transparent: true; opacity: 0.25'
+        }, container);
+        clouds.push(c);
+      }
+
+      // Floating Fireflies
+      const fireflies = [];
+      for (let i = 0; i < 28; i++) {
+        const ff = makeEl('a-sphere', {
+          position: `${(Math.random() - 0.5) * 14} ${0.6 + Math.random() * 2.5} ${-8 + Math.random() * 11}`,
+          radius: '0.045', 'segments-width': 5, 'segments-height': 4,
+          material: 'shader: flat; color: #fde68a'
+        }, container);
+        fireflies.push({ el: ff, base: ff.object3D.position.clone(), phase: Math.random() * 6.28 });
+      }
+
+      // Shooting Star State
+      const shootingStar = makeEl('a-box', {
+        position: '0 18 -30', width: '0.12', height: '0.12', depth: '2.4',
+        material: 'shader: flat; color: #ffffff', visible: 'false'
+      }, container);
+      let shootTimer = 3.5;
+      let shootingActive = false;
+      let shootProgress = 0;
+      let shootStart = new THREE.Vector3();
+      let shootDir = new THREE.Vector3();
+
+      // Optional Guided Breathing Orb (off by default, never forced)
+      const breathOrb = makeEl('a-sphere', {
+        position: '0 2.2 -5.5', radius: '0.55',
+        material: 'shader: flat; color: #a5b4fc; transparent: true; opacity: 0.55',
+        visible: 'false'
+      }, container);
+      let breathActive = false;
+      AppState.anxietyControls = {
+        toggleBreathing: () => {
+          breathActive = !breathActive;
+          breathOrb.setAttribute('visible', breathActive);
+          return breathActive;
+        },
+        triggerShootingStar: () => { shootTimer = 0; }
+      };
+
+      return (dt, t) => {
+        starField.rotation.y = t * 0.006;
+        milkyWay.rotation.y = t * 0.005;
+
+        clouds.forEach((c, idx) => {
+          c.object3D.position.x += dt * (0.25 + idx * 0.04);
+          if (c.object3D.position.x > 30) c.object3D.position.x = -30;
+        });
+
+        fireflies.forEach(f => {
+          f.el.object3D.position.x = f.base.x + Math.sin(t * 0.7 + f.phase) * 0.45;
+          f.el.object3D.position.y = f.base.y + Math.sin(t * 1.1 + f.phase) * 0.28;
+        });
+
+        // Ripple animation
+        for (let i = rippleRings.length - 1; i >= 0; i--) {
+          const r = rippleRings[i];
+          r.age += dt;
+          if (r.age > 2.2) {
+            if (r.el.parentNode) r.el.parentNode.removeChild(r.el);
+            rippleRings.splice(i, 1);
+            continue;
+          }
+          const s = 1 + r.age * 3.8;
+          r.el.object3D.scale.set(s, s, 1);
+          r.el.setAttribute('material', 'opacity', Math.max(0, 0.9 - r.age * 0.41));
+        }
+
+        // Shooting Star
+        shootTimer -= dt;
+        if (shootTimer <= 0 && !shootingActive) {
+          shootingActive = true;
+          shootProgress = 0;
+          shootStart.set(-14 + Math.random() * 10, 14 + Math.random() * 6, -28);
+          shootDir.set(18, -5, 2).normalize();
+          shootingStar.object3D.position.copy(shootStart);
+          shootingStar.object3D.lookAt(shootStart.clone().add(shootDir));
+          shootingStar.setAttribute('visible', 'true');
+        }
+        if (shootingActive) {
+          shootProgress += dt;
+          shootingStar.object3D.position.addScaledVector(shootDir, 22 * dt);
+          if (shootProgress > 1.3) {
+            shootingActive = false;
+            shootingStar.setAttribute('visible', 'false');
+            shootTimer = 8 + Math.random() * 7;
+          }
+        }
+
+        // Optional Gentle Breathing Orb (12s slow cycle)
+        if (breathActive) {
+          const s = 0.75 + Math.sin(t * (Math.PI * 2 / 12)) * 0.45;
+          breathOrb.object3D.scale.setScalar(s);
+        }
+      };
+    },
+
+    /* ------------------------------------------------------------------------
+       EXPERIENCE 03: DEPRESSION – THE WALK THROUGH A LIVING PARK
+       ------------------------------------------------------------------------ */
+    buildLivingPark(container) {
+      // Golden Hour Sky & Warm Sunlight
+      makeEl('a-sky', { color: '#fcd9b6' }, container);
+      const sceneEl = document.getElementById('emotionscape-scene');
+      sceneEl.setAttribute('fog', 'type: exponential; color: #f6d5b0; density: 0.012');
+
+      makeEl('a-entity', { light: 'type: ambient; color: #ffe7c2; intensity: 0.78' }, container);
+      makeEl('a-entity', { light: 'type: directional; color: #ffb36b; intensity: 0.95', position: '18 14 -24' }, container);
+
+      // Glowing Golden Sun
+      const sun = makeEl('a-sphere', { position: '22 11 -45', radius: '3.4', material: 'shader: flat; color: #fffbeb' }, container);
+      makeEl('a-sphere', { radius: '6.5', material: 'shader: flat; color: #fde68a; transparent: true; opacity: 0.25' }, sun);
+
+      // Rolling Green Meadow Ground (teleport-ready)
+      makeEl('a-circle', { position: '0 0 0', rotation: '-90 0 0', radius: '52', segments: 32, material: 'color: #4f7942; roughness: 0.95', class: 'teleportable' }, container);
+
+      // Soft Golden Hour Sunbeam Rays through trees
+      [[-3.5, -4], [2.8, -6], [-1.2, -10]].forEach(([rx, rz]) => {
+        makeEl('a-cone', {
+          position: `${rx} 3.6 ${rz}`, rotation: '0 0 -18',
+          'radius-top': '0.35', 'radius-bottom': '2.1', height: '7.5',
+          material: 'shader: flat; color: #fef3c7; transparent: true; opacity: 0.08; depthWrite: false'
+        }, container);
+      });
+
+      // Distant Gentle Hills
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        makeEl('a-sphere', {
+          position: `${Math.cos(ang) * 40} -1.5 ${Math.sin(ang) * 40}`,
+          radius: '12', scale: '1.5 0.45 1.2',
+          material: 'color: #3f6634; roughness: 0.95'
+        }, container);
+      }
+
+      // Curved Stone Walking Path
+      for (let i = 0; i < 20; i++) {
+        const z = 4 - i * 1.1;
+        const x = Math.sin(i * 0.28) * 2.2;
+        makeEl('a-cylinder', {
+          position: `${x} 0.015 ${z}`, radius: '0.95', height: '0.03', 'segments-radial': 8,
+          material: 'color: #d6c7b2; roughness: 0.9'
+        }, container);
+      }
+
+      // Small Pond & Flowing Stream
+      makeEl('a-circle', {
+        position: '-6.5 0.02 -7', rotation: '-90 0 0', radius: '4.8', segments: 24,
+        material: 'color: #38889e; roughness: 0.18; metalness: 0.35'
+      }, container);
+      makeEl('a-plane', {
+        position: '-11.5 0.02 -13', rotation: '-90 35 0', width: '2.2', height: '14',
+        material: 'color: #429bb3; roughness: 0.2; metalness: 0.3'
+      }, container);
+
+      // Wooden Park Bench overlooking Pond
+      const bench = makeEl('a-entity', { position: '-1.6 0 -5.2', rotation: '0 40 0', class: 'interactive' }, container);
+      makeEl('a-box', { position: '0 0.48 0', width: '1.7', height: '0.08', depth: '0.55', material: 'color: #7c4d2b', class: 'interactive' }, bench);
+      makeEl('a-box', { position: '0 0.85 -0.24', width: '1.7', height: '0.45', depth: '0.07', material: 'color: #7c4d2b', class: 'interactive' }, bench);
+      makeEl('a-box', { position: '-0.7 0.24 0', width: '0.1', height: '0.48', depth: '0.48', material: 'color: #2c313a' }, bench);
+      makeEl('a-box', { position: '0.7 0.24 0', width: '0.1', height: '0.48', depth: '0.48', material: 'color: #2c313a' }, bench);
+      makeEl('a-text', { value: 'Rest on Bench', align: 'center', position: '0 1.28 0', width: '2.8', color: '#fffbeb' }, bench);
+      bench.addEventListener('click', () => {
+        const rig = document.getElementById('rig');
+        rig.object3D.position.set(-1.6, -0.35, -5.2);
+        AudioEngine.playChime(440);
+        UI.showToast('Sitting quietly on the park bench. Watch the ducks glide and trees sway.', [
+          { label: 'Stand & Walk', fn: () => { rig.object3D.position.set(0, 0, 0); UI.hideToast(); } },
+          { label: 'Stay Seated', fn: () => UI.hideToast() }
+        ]);
+      });
+
+      // Swaying Procedural Trees
+      const trees = [];
+      const treeCoords = [
+        [-6, -2], [5.5, -3], [-10, -11], [7, -10], [-3, -15], [10, -16], [4, 2], [-8, 3], [12, -5], [-13, -3]
+      ];
+      treeCoords.forEach(([tx, tz], idx) => {
+        const tree = makeEl('a-entity', { position: `${tx} 0 ${tz}` }, container);
+        makeEl('a-cylinder', { position: '0 1.4 0', radius: '0.24', height: '2.8', 'segments-radial': 7, material: 'color: #6b4423' }, tree);
+        const canopy = makeEl('a-entity', { position: '0 2.9 0' }, tree);
+        const greens = ['#3b7a3e', '#4c9141', '#5ca44b'];
+        makeEl('a-cone', { position: '0 0 0', 'radius-bottom': '1.6', height: '2.4', 'segments-radial': 8, material: `color: ${greens[idx % 3]}` }, canopy);
+        makeEl('a-cone', { position: '0 1.1 0', 'radius-bottom': '1.25', height: '2.0', 'segments-radial': 8, material: `color: ${greens[(idx + 1) % 3]}` }, canopy);
+        trees.push({ canopy, phase: idx * 0.9 });
+      });
+
+      // Colorful Swaying Flowers
+      const flowers = [];
+      const fColors = ['#fb7185', '#fde047', '#c084fc', '#fb923c', '#f472b6'];
+      for (let i = 0; i < 36; i++) {
+        const fx = (Math.random() - 0.5) * 20;
+        const fz = -16 + Math.random() * 20;
+        if (Math.hypot(fx + 6.5, fz + 7) < 5.2) continue;
+        const fl = makeEl('a-entity', { position: `${fx} 0 ${fz}` }, container);
+        makeEl('a-cylinder', { position: '0 0.15 0', radius: '0.02', height: '0.3', 'segments-radial': 5, material: 'color: #3f7a38' }, fl);
+        makeEl('a-sphere', { position: '0 0.32 0', radius: '0.09', 'segments-width': 6, 'segments-height': 5, material: `color: ${fColors[i % fColors.length]}` }, fl);
+        flowers.push({ el: fl, phase: i * 0.5 });
+      }
+
+      // Hidden Positive Message Signposts
+      PARK_MESSAGES.forEach((msg, idx) => {
+        const px = idx % 2 === 0 ? -2.8 : 2.9;
+        const pz = -1.5 - idx * 3.1;
+        const post = makeEl('a-entity', { position: `${px} 0 ${pz}`, class: 'interactive' }, container);
+        makeEl('a-cylinder', { position: '0 0.45 0', radius: '0.05', height: '0.9', material: 'color: #6b4423' }, post);
+        makeEl('a-sphere', { position: '0 0.95 0', radius: '0.16', material: 'shader: flat; color: #fde68a', class: 'interactive' }, post);
+        post.addEventListener('click', () => {
+          AudioEngine.playChime(587.33);
+          FXPool.spawnSparks(new THREE.Vector3(px, 1.0, pz), '#fde68a', 8, 0.8);
+          UI.showToast(`"${msg}"`, [{ label: 'Thank you', fn: () => UI.hideToast() }]);
+        });
+      });
+
+      /* --- FRIENDLY ANIMATED ANIMALS --- */
+      // 1. Hopping Rabbits
+      const rabbits = [];
+      for (let i = 0; i < 3; i++) {
+        const r = makeEl('a-entity', { position: `${-2 + i * 2.4} 0.16 ${-2 - i * 2.5}`, class: 'interactive' }, container);
+        makeEl('a-sphere', { scale: '0.16 0.13 0.22', material: 'color: #e5ded3', class: 'interactive' }, r);
+        makeEl('a-sphere', { position: '0 0.11 0.16', radius: '0.1', material: 'color: #f3eee6', class: 'interactive' }, r);
+        makeEl('a-cylinder', { position: '-0.04 0.24 0.15', rotation: '0 0 12', radius: '0.025', height: '0.14', material: 'color: #e5ded3' }, r);
+        makeEl('a-cylinder', { position: '0.04 0.24 0.15', rotation: '0 0 -12', radius: '0.025', height: '0.14', material: 'color: #e5ded3' }, r);
+        r.addEventListener('click', () => {
+          AudioEngine.playChime(659.25);
+          const wp = new THREE.Vector3(); r.object3D.getWorldPosition(wp);
+          FXPool.spawnSparks(wp, '#f9a8d4', 8, 1.0);
+          UI.showToast('The little rabbit wiggles its ears warmly at you.', [{ label: 'Close', fn: () => UI.hideToast() }]);
+        });
+        rabbits.push({ el: r, center: new THREE.Vector3(-1.5 + i * 2.6, 0.16, -2.5 - i * 2.2), phase: i * 2.1 });
+      }
+
+      // 2. Peaceful Distant Deer
+      const deerList = [];
+      for (let i = 0; i < 2; i++) {
+        const d = makeEl('a-entity', { position: `${5 + i * 3} 0 ${-14 - i * 2}`, class: 'interactive' }, container);
+        makeEl('a-box', { position: '0 0.95 0', width: '0.45', height: '0.48', depth: '1.05', material: 'color: #a47551', class: 'interactive' }, d);
+        makeEl('a-cylinder', { position: '-0.15 0.45 0.35', radius: '0.05', height: '0.9', material: 'color: #8b5e3c' }, d);
+        makeEl('a-cylinder', { position: '0.15 0.45 0.35', radius: '0.05', height: '0.9', material: 'color: #8b5e3c' }, d);
+        makeEl('a-cylinder', { position: '-0.15 0.45 -0.35', radius: '0.05', height: '0.9', material: 'color: #8b5e3c' }, d);
+        makeEl('a-cylinder', { position: '0.15 0.45 -0.35', radius: '0.05', height: '0.9', material: 'color: #8b5e3c' }, d);
+        makeEl('a-cylinder', { position: '0 1.32 0.44', rotation: '25 0 0', radius: '0.09', height: '0.5', material: 'color: #a47551' }, d);
+        makeEl('a-sphere', { position: '0 1.56 0.56', radius: '0.14', material: 'color: #b5845e', class: 'interactive' }, d);
+        d.addEventListener('click', () => {
+          AudioEngine.playChime(392);
+          UI.showToast('A gentle deer pauses calmly in the warm sunlight.', [{ label: 'Close', fn: () => UI.hideToast() }]);
+        });
+        deerList.push({ el: d, baseZ: -14 - i * 2, baseX: 4 + i * 3, phase: i * 3.1 });
+      }
+
+      // 3. Butterflies fluttering around flowers
+      const butterflies = [];
+      const bColors = ['#fde047', '#f472b6', '#67e8f9', '#fb923c', '#c084fc'];
+      for (let i = 0; i < 8; i++) {
+        const bf = makeEl('a-entity', { position: `${(Math.random() - 0.5) * 8} 1.2 ${-1 - i * 1.4}`, class: 'interactive' }, container);
+        const wingL = makeEl('a-plane', { position: '-0.06 0 0', rotation: '-90 0 0', width: '0.12', height: '0.14', material: `shader: flat; color: ${bColors[i % bColors.length]}; side: double`, class: 'interactive' }, bf);
+        const wingR = makeEl('a-plane', { position: '0.06 0 0', rotation: '-90 0 0', width: '0.12', height: '0.14', material: `shader: flat; color: ${bColors[i % bColors.length]}; side: double`, class: 'interactive' }, bf);
+        bf.addEventListener('click', () => {
+          AudioEngine.playChime(783.99);
+          UI.showToast('A butterfly dances close by before drifting to the wildflowers.', [{ label: 'Close', fn: () => UI.hideToast() }]);
+        });
+        butterflies.push({ el: bf, wingL, wingR, center: bf.object3D.position.clone(), phase: i * 1.3 });
+      }
+
+      // 4. Birds flying between trees
+      const birds = [];
+      for (let i = 0; i < 5; i++) {
+        const bd = makeEl('a-entity', { position: `${-4 + i * 2} 4.5 ${-6 - i * 2}` }, container);
+        makeEl('a-sphere', { scale: '0.08 0.08 0.18', material: 'color: #60a5fa' }, bd);
+        const wL = makeEl('a-box', { position: '-0.14 0 0', width: '0.24', height: '0.02', depth: '0.12', material: 'color: #93c5fd' }, bd);
+        const wR = makeEl('a-box', { position: '0.14 0 0', width: '0.24', height: '0.02', depth: '0.12', material: 'color: #93c5fd' }, bd);
+        birds.push({ el: bd, wL, wR, radius: 5 + i * 1.4, height: 4.5 + (i % 3) * 0.9, phase: i * 1.2 });
+      }
+
+      // 4b. Perched Songbirds sitting on tree branches
+      const perchedBirds = [];
+      for (let i = 0; i < 4; i++) {
+        const [tx, tz] = treeCoords[i];
+        const pb = makeEl('a-entity', { position: `${tx + 0.65} 2.25 ${tz + 0.5}`, class: 'interactive' }, container);
+        makeEl('a-sphere', { scale: '0.07 0.07 0.12', material: 'color: #f59e0b', class: 'interactive' }, pb);
+        makeEl('a-sphere', { position: '0 0.06 0.08', radius: '0.045', material: 'color: #fbbf24', class: 'interactive' }, pb);
+        pb.addEventListener('click', () => AudioEngine._playBirdChirp());
+        perchedBirds.push({ el: pb, baseY: 2.25, phase: i * 1.7 });
+      }
+
+      // 5. Ducks swimming on the pond
+      const ducks = [];
+      for (let i = 0; i < 3; i++) {
+        const dk = makeEl('a-entity', { position: `-6.5 0.14 -7`, class: 'interactive' }, container);
+        makeEl('a-sphere', { scale: '0.18 0.14 0.26', material: 'color: #f8fafc', class: 'interactive' }, dk);
+        makeEl('a-sphere', { position: '0 0.16 0.18', radius: '0.09', material: 'color: #10b981', class: 'interactive' }, dk);
+        makeEl('a-cone', { position: '0 0.15 0.28', rotation: '90 0 0', 'radius-bottom': '0.04', height: '0.09', material: 'color: #f59e0b' }, dk);
+        dk.addEventListener('click', () => AudioEngine._playBirdChirp());
+        ducks.push({ el: dk, phase: i * 2.1, r: 1.5 + i * 0.9 });
+      }
+
+      // 6. Squirrels circling tree trunks
+      const squirrels = [];
+      for (let i = 0; i < 2; i++) {
+        const [tx, tz] = treeCoords[i];
+        const sq = makeEl('a-entity', { position: `${tx} 0.25 ${tz}` }, container);
+        makeEl('a-sphere', { scale: '0.1 0.1 0.18', material: 'color: #b45309' }, sq);
+        makeEl('a-sphere', { position: '0 0.12 -0.14', scale: '0.07 0.16 0.08', material: 'color: #92400e' }, sq);
+        squirrels.push({ el: sq, tx, tz, phase: i * 2.5 });
+      }
+
+      return (dt, t) => {
+        trees.forEach(tr => { tr.canopy.object3D.rotation.z = Math.sin(t * 0.9 + tr.phase) * 0.035; });
+        flowers.forEach(fl => { fl.el.object3D.rotation.z = Math.sin(t * 1.4 + fl.phase) * 0.08; });
+
+        rabbits.forEach(rb => {
+          const hop = Math.abs(Math.sin(t * 2.6 + rb.phase));
+          rb.el.object3D.position.x = rb.center.x + Math.sin(t * 0.55 + rb.phase) * 1.3;
+          rb.el.object3D.position.z = rb.center.z + Math.cos(t * 0.55 + rb.phase) * 1.1;
+          rb.el.object3D.position.y = 0.15 + hop * 0.22;
+          rb.el.object3D.rotation.y = Math.atan2(Math.cos(t * 0.55 + rb.phase), -Math.sin(t * 0.55 + rb.phase));
+        });
+
+        perchedBirds.forEach(pb => {
+          pb.el.object3D.position.y = pb.baseY + Math.abs(Math.sin(t * 3 + pb.phase)) * 0.04;
+        });
+
+        deerList.forEach(dr => {
+          const nx = dr.baseX + Math.sin(t * 0.22 + dr.phase) * 2.5;
+          dr.el.object3D.position.x = nx;
+          dr.el.object3D.rotation.y = Math.cos(t * 0.22 + dr.phase) > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        });
+
+        butterflies.forEach(bf => {
+          bf.el.object3D.position.x = bf.center.x + Math.sin(t * 1.3 + bf.phase) * 1.1;
+          bf.el.object3D.position.y = bf.center.y + Math.sin(t * 2.4 + bf.phase) * 0.35;
+          bf.el.object3D.position.z = bf.center.z + Math.cos(t * 1.1 + bf.phase) * 0.9;
+          const flap = Math.sin(t * 14 + bf.phase) * 0.65;
+          bf.wingL.object3D.rotation.z = flap;
+          bf.wingR.object3D.rotation.z = -flap;
+        });
+
+        birds.forEach(bd => {
+          const ang = t * 0.45 + bd.phase;
+          bd.el.object3D.position.set(Math.cos(ang) * bd.radius, bd.height + Math.sin(t * 1.5 + bd.phase) * 0.3, -6 + Math.sin(ang) * bd.radius);
+          bd.el.object3D.rotation.y = -ang;
+          const flap = Math.sin(t * 9 + bd.phase) * 0.45;
+          bd.wL.object3D.rotation.z = flap;
+          bd.wR.object3D.rotation.z = -flap;
+        });
+
+        ducks.forEach(dk => {
+          const ang = t * 0.35 + dk.phase;
+          dk.el.object3D.position.set(-6.5 + Math.cos(ang) * dk.r, 0.12, -7 + Math.sin(ang) * dk.r);
+          dk.el.object3D.rotation.y = -ang;
+        });
+
+        squirrels.forEach(sq => {
+          const ang = t * 1.2 + sq.phase;
+          sq.el.object3D.position.set(sq.tx + Math.cos(ang) * 0.45, 0.2 + Math.abs(Math.sin(t * 2 + sq.phase)) * 0.9, sq.tz + Math.sin(ang) * 0.45);
+          sq.el.object3D.rotation.y = -ang;
+        });
+      };
+    },
+
+    /* ------------------------------------------------------------------------
+       EXPERIENCE 04: LONELINESS – THE LANTERN OF HOPE
+       ------------------------------------------------------------------------ */
+    buildLanternOfHope(container) {
+      AppState.lanternState.releasedCount = 0;
+      AppState.lanternState.selectedLantern = null;
+
+      makeEl('a-sky', { color: '#0d102b' }, container);
+      const sceneEl = document.getElementById('emotionscape-scene');
+      sceneEl.setAttribute('fog', 'type: exponential; color: #161838; density: 0.011');
+
+      const ambLight = makeEl('a-entity', { light: 'type: ambient; color: #9094cc; intensity: 0.55' }, container);
+      const warmLight = makeEl('a-entity', { light: 'type: point; color: #fbbf24; intensity: 0.85; distance: 35', position: '0 3 -5' }, container);
+
+      // Stars
+      const stars = this._createStarPoints(1000, 56, ['#ffffff', '#fde68a', '#c4b5fd', '#bae6fd'], 0.26);
+      container.object3D.add(stars);
+
+      // Peaceful Open Field + Reflective Lake
+      makeEl('a-circle', { position: '0 0 2', rotation: '-90 0 0', radius: '16', material: 'color: #131c2e; roughness: 0.95' }, container);
+      const lake = makeEl('a-circle', {
+        position: '0 -0.04 -14', rotation: '-90 0 0', radius: '32', segments: 32,
+        material: 'color: #0e1633; roughness: 0.14; metalness: 0.65'
+      }, container);
+      lake.addEventListener('loaded', () => {
+        const m = lake.getObject3D('mesh');
+        if (m) { m.material.map = TextureFactory.getWaterNormalHint(); m.material.needsUpdate = true; }
+      });
+
+      // Glowing Lotus / Wildflowers around the meadow
+      for (let i = 0; i < 20; i++) {
+        const ang = (i / 20) * Math.PI * 2;
+        const r = 3.6 + Math.random() * 4.5;
+        makeEl('a-sphere', {
+          position: `${Math.cos(ang) * r} 0.14 ${Math.sin(ang) * r}`,
+          radius: '0.09', 'segments-width': 6, 'segments-height': 5,
+          material: `shader: flat; color: ${i % 2 === 0 ? '#fde68a' : '#f9a8d4'}`
+        }, container);
+      }
+
+      // 3D Floating Quote Billboard above selected lantern (visible in VR & Desktop)
+      const vrQuoteBoard = makeEl('a-entity', { visible: 'false', position: '0 2.3 -2.5' }, container);
+      makeEl('a-plane', { width: '2.4', height: '0.68', material: 'shader: flat; color: #0b1024; opacity: 0.88; transparent: true' }, vrQuoteBoard);
+      const vrQuoteText = makeEl('a-text', { value: '', align: 'center', position: '0 0 0.02', width: '2.15', color: '#fef3c7' }, vrQuoteBoard);
+
+      // Interactive Paper Lanterns with Original Motivational Quotes
+      const risingLanterns = [];
+      const groundedLanterns = [];
+
+      const createPaperLantern = (x, y, z, quote, isDistant = false) => {
+        const lGroup = makeEl('a-entity', { position: `${x} ${y} ${z}`, class: isDistant ? '' : 'interactive' }, container);
+        // Translucent glowing paper cylinder
+        const body = makeEl('a-cylinder', {
+          position: '0 0.36 0', radius: '0.24', height: '0.62', 'segments-radial': 10, 'open-ended': false,
+          material: 'shader: flat; color: #fb923c; emissive: #f59e0b; transparent: true; opacity: 0.9',
+          class: isDistant ? '' : 'interactive'
+        }, lGroup);
+        // Inner bright flame core
+        makeEl('a-sphere', {
+          position: '0 0.25 0', radius: '0.1', 'segments-width': 6, 'segments-height': 5,
+          material: 'shader: flat; color: #fffbeb'
+        }, lGroup);
+        // Dark wooden base ring
+        makeEl('a-torus', {
+          position: '0 0.05 0', rotation: '90 0 0', radius: '0.22', 'radius-tubular': '0.018', 'segments-tubular': 10,
+          material: 'color: #2c1810'
+        }, lGroup);
+
+        lGroup._lanternData = {
+          quote,
+          body,
+          released: isDistant,
+          riseSpeed: 0.45 + Math.random() * 0.25,
+          swayPhase: Math.random() * 6.28,
+          trailTimer: 0
+        };
+
+        if (!isDistant) {
+          lGroup.addEventListener('click', () => {
+            if (lGroup._lanternData.released) return;
+            AppState.lanternState.selectedLantern = lGroup;
+            AudioEngine.playChime(523.25);
+            body.setAttribute('material', 'shader: flat; color: #fde047; transparent: true; opacity: 0.98');
+            const wp = new THREE.Vector3(); lGroup.object3D.getWorldPosition(wp);
+            vrQuoteBoard.setAttribute('position', `${wp.x} ${wp.y + 1.15} ${wp.z}`);
+            vrQuoteBoard.object3D.lookAt(0, 1.6, 0);
+            vrQuoteText.setAttribute('value', `"${quote}"`);
+            vrQuoteBoard.setAttribute('visible', 'true');
+            UI.showToast(`"${quote}"`, [
+              { label: 'Release into Sky', primary: true, fn: () => releaseLantern(lGroup) },
+              { label: 'Hold Quietly', fn: () => UI.hideToast() }
+            ]);
+          });
+          groundedLanterns.push(lGroup);
+        } else {
+          risingLanterns.push(lGroup);
+        }
+        return lGroup;
+      };
+
+      const releaseLantern = (lGroup) => {
+        const d = lGroup._lanternData;
+        if (!d || d.released) return;
+        d.released = true;
+        lGroup.classList.remove('interactive');
+        d.body.classList.remove('interactive');
+        vrQuoteBoard.setAttribute('visible', 'false');
+        risingLanterns.push(lGroup);
+        AppState.lanternState.releasedCount++;
+        AppState.lanternState.selectedLantern = null;
+
+        const c = AppState.lanternState.releasedCount;
+        AudioEngine.playLanternRelease(c);
+        const wp = new THREE.Vector3();
+        lGroup.object3D.getWorldPosition(wp);
+        FXPool.spawnSparks(wp, '#fde68a', 14, 1.8);
+
+        // Progressively illuminate surrounding environment as lanterns rise!
+        const warmIntensity = Math.min(2.4, 0.85 + c * 0.22);
+        const ambIntensity = Math.min(1.0, 0.55 + c * 0.06);
+        warmLight.setAttribute('light', `color: #fcd34d; intensity: ${warmIntensity}; distance: 45`);
+        ambLight.setAttribute('light', `color: #c7b8ea; intensity: ${ambIntensity}`);
+
+        // Spawn distant festival companions in the sky to fill the horizon
+        if (c <= 6) {
+          for (let k = 0; k < 2; k++) {
+            createPaperLantern((Math.random() - 0.5) * 26, 2 + Math.random() * 4, -10 - Math.random() * 16, '', true);
+          }
+        }
+
+        UI.updateActivityStat(`Lanterns Released: ${c} / 10`);
+        UI.hideToast();
+
+        if (c === 3 || c === 6) {
+          UI.showToast('Look up — the night sky is growing warmer with your light.', [{ label: 'Continue', fn: () => UI.hideToast() }]);
+        }
+      };
+
+      // Place 10 interactive lanterns in a welcoming crescent around the user
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI * 0.78 + (i / 9) * Math.PI * 1.56;
+        const rad = 2.5 + (i % 2) * 1.1;
+        createPaperLantern(Math.sin(ang) * rad, 0.55 + (i % 2) * 0.25, -Math.cos(ang) * rad - 0.5, LANTERN_QUOTES[i % LANTERN_QUOTES.length], false);
+      }
+
+      AppState.lanternHandlers = {
+        releaseSelected: () => {
+          if (AppState.lanternState.selectedLantern) {
+            releaseLantern(AppState.lanternState.selectedLantern);
+          } else {
+            const next = groundedLanterns.find(l => !l._lanternData.released);
+            if (next) {
+              UI.showToast(`"${next._lanternData.quote}"`, [
+                { label: 'Release into Sky', primary: true, fn: () => releaseLantern(next) }
+              ]);
+              AppState.lanternState.selectedLantern = next;
+            }
+          }
+        }
+      };
+
+      return (dt, t) => {
+        stars.rotation.y = t * 0.005;
+        groundedLanterns.forEach((l, idx) => {
+          if (!l._lanternData.released) {
+            l.object3D.position.y = 0.55 + (idx % 2) * 0.25 + Math.sin(t * 1.3 + idx) * 0.06;
+          }
+        });
+        risingLanterns.forEach(l => {
+          const d = l._lanternData;
+          l.object3D.position.y += d.riseSpeed * dt;
+          l.object3D.position.x += Math.sin(t * 0.6 + d.swayPhase) * 0.16 * dt;
+          l.object3D.position.z -= 0.18 * dt;
+          d.trailTimer += dt;
+          if (d.trailTimer > 0.65 && l.object3D.position.y < 16) {
+            d.trailTimer = 0;
+            FXPool.spawnSparks(l.object3D.position, '#fbbf24', 2, 0.3);
+          }
+          if (l.object3D.position.y > 28) {
+            l.object3D.position.y = 1.5;
+          }
+        });
+      };
+    },
+
+    /* ------------------------------------------------------------------------
+       EXPERIENCE 05: PANIC – THE QUIET HORIZON
+       ------------------------------------------------------------------------ */
+    buildQuietHorizon(container) {
+      AppState.groundingStep = 0;
+      makeEl('a-sky', { color: '#cde2ee' }, container);
+      const sceneEl = document.getElementById('emotionscape-scene');
+      sceneEl.setAttribute('fog', 'type: exponential; color: #dce8ef; density: 0.009');
+
+      makeEl('a-entity', { light: 'type: ambient; color: #f8fafc; intensity: 0.85' }, container);
+      makeEl('a-entity', { light: 'type: directional; color: #fff1e0; intensity: 0.7', position: '8 10 -20' }, container);
+
+      // Soft Dawn Sun
+      makeEl('a-sphere', { position: '0 6.5 -48', radius: '3.2', material: 'shader: flat; color: #fff7ed; transparent: true; opacity: 0.88' }, container);
+
+      // Pale Sand Beach
+      makeEl('a-plane', { position: '0 0 4', rotation: '-90 0 0', width: '60', height: '24', material: 'color: #e9dcc9; roughness: 0.98' }, container);
+
+      // Calm Ocean + Animated Gentle Wave Bands
+      makeEl('a-plane', { position: '0 -0.05 -24', rotation: '-90 0 0', width: '90', height: '48', material: 'color: #63a1b8; roughness: 0.35; metalness: 0.2' }, container);
+      const waves = [];
+      for (let i = 0; i < 4; i++) {
+        const w = makeEl('a-box', {
+          position: `0 0.02 ${-5.5 - i * 3.2}`, width: '56', height: '0.06', depth: '0.8',
+          material: 'shader: flat; color: #e0f2fe; transparent: true; opacity: 0.45'
+        }, container);
+        waves.push({ el: w, baseZ: -5.5 - i * 3.2, phase: i * 1.1 });
+      }
+
+      // Minimal Smooth Shoreline Stones
+      [[-2.2, -1.8, 0.24], [-1.7, -2.1, 0.16], [2.4, -2.0, 0.22]].forEach(([x, z, r]) => {
+        makeEl('a-sphere', { position: `${x} ${r * 0.4} ${z}`, radius: r, scale: '1.3 0.7 1.1', material: 'color: #94a3b8; roughness: 0.85' }, container);
+      });
+
+      // Gentle Visual Grounding Sphere (steady slow pulse, NO breath commands)
+      const groundOrb = makeEl('a-sphere', {
+        position: '0 1.45 -4.2', radius: '0.32',
+        material: 'shader: flat; color: #bae6fd; transparent: true; opacity: 0.65',
+        class: 'interactive'
+      }, container);
+      const vrGroundText = makeEl('a-text', {
+        value: 'Tap orb for 5-4-3-2-1 grounding', align: 'center',
+        position: '0 2.08 -4.2', width: '3.2', color: '#0f172a'
+      }, container);
+
+      const showGroundingCard = () => {
+        const s = GROUNDING_STEPS[AppState.groundingStep];
+        vrGroundText.setAttribute('value', `${s.num}: ${s.title}`);
+        UI.showToast(`5-4-3-2-1 Grounding (${s.num}): ${s.title} — ${s.desc}`, [
+          {
+            label: AppState.groundingStep < 4 ? 'Next Step' : 'Finish Grounding',
+            primary: true,
+            fn: () => {
+              if (AppState.groundingStep < 4) {
+                AppState.groundingStep++;
+                AudioEngine.playChime(392 + AppState.groundingStep * 30);
+                showGroundingCard();
+              } else {
+                UI.hideToast();
+                UI.showEnding('panic');
+              }
+            }
+          },
+          { label: 'Skip', fn: () => UI.hideToast() }
+        ]);
+      };
+
+      groundOrb.addEventListener('click', showGroundingCard);
+      AppState.panicHandlers = { startGrounding: showGroundingCard };
+
+      return (dt, t) => {
+        waves.forEach(w => {
+          w.el.object3D.position.z = w.baseZ + Math.sin(t * 0.65 + w.phase) * 0.85;
+        });
+        const s = 0.92 + Math.sin(t * 0.7) * 0.14;
+        groundOrb.object3D.scale.setScalar(s);
+      };
+    },
+
+    /* ------------------------------------------------------------------------
+       EXPERIENCE 06: ANGER – THE FLOWING ENERGY SANCTUARY
+       ------------------------------------------------------------------------ */
+    buildFlowingEnergy(container) {
+      makeEl('a-sky', { color: '#100c1c' }, container);
+      const sceneEl = document.getElementById('emotionscape-scene');
+      sceneEl.setAttribute('fog', 'type: exponential; color: #161128; density: 0.015');
+
+      const amb = makeEl('a-entity', { light: 'type: ambient; color: #a78bfa; intensity: 0.6' }, container);
+      makeEl('a-entity', { light: 'type: point; color: #fb7185; intensity: 1.2; distance: 26', position: '0 4 -4' }, container);
+
+      // Dark Basalt Platforms & Glowing River of Flowing Light
+      makeEl('a-circle', { position: '0 0 1', rotation: '-90 0 0', radius: '5.5', segments: 12, material: 'color: #1f2230; roughness: 0.9' }, container);
+      const river = makeEl('a-plane', {
+        position: '0 -0.08 -10', rotation: '-90 0 0', width: '16', height: '24',
+        material: 'shader: flat; color: #312e81; transparent: true; opacity: 0.85'
+      }, container);
+
+      // Basalt Cliffs
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        makeEl('a-box', {
+          position: `${side * (7.5 + (i % 3) * 1.4)} ${2 + (i % 3)} ${-3 - i * 1.8}`,
+          width: '2.2', height: 5 + (i % 4) * 1.5, depth: '2.2',
+          material: 'color: #181a24; roughness: 0.9'
+        }, container);
+      }
+
+      // Interactive Glowing Energy Spheres -> Transform crimson/amber into cool flowing light
+      let transformed = 0;
+      const spheres = [];
+      const streamParticles = this._createStarPoints(260, 14, ['#7dd3fc', '#c4b5fd', '#6ee7b7'], 0.16);
+      streamParticles.position.set(0, 2, -6);
+      container.object3D.add(streamParticles);
+
+      for (let i = 0; i < 7; i++) {
+        const ang = -Math.PI * 0.72 + (i / 6) * Math.PI * 1.44;
+        const r = 3.2;
+        const x = Math.sin(ang) * r;
+        const y = 1.35 + (i % 2) * 0.55;
+        const z = -Math.cos(ang) * r - 1.0;
+
+        const sp = makeEl('a-icosahedron', {
+          position: `${x} ${y} ${z}`, radius: '0.36',
+          material: 'shader: flat; color: #fb7185', class: 'interactive'
+        }, container);
+        const aura = makeEl('a-sphere', {
+          radius: '0.52',
+          material: 'shader: flat; color: #f59e0b; transparent: true; opacity: 0.28'
+        }, sp);
+
+        sp._transformed = false;
+        sp.addEventListener('click', () => {
+          if (sp._transformed) {
+            const wp = new THREE.Vector3(); sp.object3D.getWorldPosition(wp);
+            FXPool.spawnSparks(wp, '#7dd3fc', 10, 1.5);
+            AudioEngine.playChime(587.33);
+            return;
+          }
+          sp._transformed = true;
+          transformed++;
+          sp.setAttribute('material', 'shader: flat; color: #67e8f9');
+          aura.setAttribute('material', 'shader: flat; color: #a78bfa; transparent: true; opacity: 0.34');
+          const wp = new THREE.Vector3(); sp.object3D.getWorldPosition(wp);
+          FXPool.spawnSparks(wp, '#67e8f9', 16, 2.2);
+          AudioEngine.playEnergyTransform(transformed / 7);
+          UI.updateActivityStat(`Energy Transformed: ${transformed} / 7 spheres`);
+
+          if (transformed >= 4) {
+            river.setAttribute('material', 'shader: flat; color: #0ea5e9; transparent: true; opacity: 0.55');
+            amb.setAttribute('light', 'color: #93c5fd; intensity: 0.75');
+          }
+          if (transformed === 7) {
+            UI.showToast('All spheres now flow in calm harmony. Take a moment to feel the shift.', [
+              { label: 'Complete Moment', primary: true, fn: () => UI.showEnding('anger') }
+            ]);
+          }
+        });
+        spheres.push({ el: sp, baseY: y, phase: i * 0.9 });
+      }
+
+      return (dt, t) => {
+        streamParticles.rotation.y = t * 0.14;
+        spheres.forEach(s => {
+          s.el.object3D.position.y = s.baseY + Math.sin(t * 1.4 + s.phase) * 0.16;
+          s.el.object3D.rotation.y += (s.el._transformed ? 0.5 : 1.6) * dt;
+        });
+      };
+    },
+
+    /* ------------------------------------------------------------------------
+       SECONDARY EMOTION BLENDING (MULTI-EMOTION SUPPORT)
+       ------------------------------------------------------------------------ */
+    applySecondaryModifiers(container, primaryEnv, selectedEmotionIds) {
+      const others = selectedEmotionIds.filter(id => {
+        const emo = EMOTIONS.find(e => e.id === id);
+        return emo && emo.env !== primaryEnv;
+      });
+      if (others.length === 0) return;
+
+      // Introduce gentle elements from secondary emotions into the active world!
+      const addedEnvs = new Set(others.map(id => EMOTIONS.find(e => e.id === id).env));
+
+      if (addedEnvs.has('loneliness')) {
+        // Add 2 floating Hope Lanterns with quotes
+        for (let i = 0; i < 2; i++) {
+          const l = makeEl('a-entity', { position: `${i === 0 ? -3.4 : 3.4} 2.1 -4.5`, class: 'interactive' }, container);
+          makeEl('a-cylinder', { radius: '0.2', height: '0.5', 'segments-radial': 8, material: 'shader: flat; color: #fbbf24; transparent: true; opacity: 0.85', class: 'interactive' }, l);
+          l.addEventListener('click', () => {
+            AudioEngine.playChime(523.25);
+            UI.showToast(`"${LANTERN_QUOTES[i + 3]}"`, [{ label: 'Close', fn: () => UI.hideToast() }]);
+          });
+        }
+      }
+
+      if (addedEnvs.has('anxiety')) {
+        // Add shimmering calming stars overhead
+        const extraStars = this._createStarPoints(180, 26, ['#c4b5fd', '#7dd3fc'], 0.22);
+        container.object3D.add(extraStars);
+      }
+
+      if (addedEnvs.has('anger')) {
+        // Add a soothing transformable crystal sphere
+        const sp = makeEl('a-icosahedron', { position: '2.8 1.5 -3.4', radius: '0.28', material: 'shader: flat; color: #fb7185', class: 'interactive' }, container);
+        sp.addEventListener('click', () => {
+          sp.setAttribute('material', 'shader: flat; color: #67e8f9');
+          const wp = new THREE.Vector3(); sp.object3D.getWorldPosition(wp);
+          FXPool.spawnSparks(wp, '#67e8f9', 12, 1.5);
+          AudioEngine.playChime(523.25);
+        });
+      }
+
+      if (addedEnvs.has('depression')) {
+        // Add gentle golden fireflies nearby
+        for (let i = 0; i < 8; i++) {
+          makeEl('a-sphere', {
+            position: `${(Math.random() - 0.5) * 7} ${1 + Math.random() * 1.6} ${-2 - Math.random() * 4}`,
+            radius: '0.04', material: 'shader: flat; color: #86efac'
+          }, container);
+        }
+      }
+    },
+
+    /* Procedural Three.js Points Builders (Ultra-Fast on Quest 3S) */
+    _createStarPoints(count, radius, paletteHex, size = 0.24) {
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const pal = paletteHex.map(h => new THREE.Color(h));
+
+      for (let i = 0; i < count; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(Math.random()); // Upper hemisphere
+        const r = radius * (0.75 + Math.random() * 0.25);
+        positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = Math.max(0.8, r * Math.cos(phi));
+        positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+        const c = pal[i % pal.length];
+        colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const mat = new THREE.PointsMaterial({
+        size,
+        map: TextureFactory.getGlowSprite(),
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      return new THREE.Points(geo, mat);
+    },
+
+    _createMilkyWayBand(count, radius) {
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const pal = [new THREE.Color('#c4b5fd'), new THREE.Color('#93c5fd'), new THREE.Color('#f5d0fe')];
+      for (let i = 0; i < count; i++) {
+        const u = Math.random() * Math.PI;
+        const spread = (Math.random() - 0.5) * 0.34;
+        const r = radius;
+        const x = Math.cos(u) * r;
+        const y = Math.sin(u) * r * 0.85 + 2.5;
+        const z = -Math.sin(u) * 18 + spread * r;
+        positions[i * 3] = x;
+        positions[i * 3 + 1] = Math.max(1.5, y);
+        positions[i * 3 + 2] = z;
+        const c = pal[i % pal.length];
+        colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const mat = new THREE.PointsMaterial({
+        size: 0.42,
+        map: TextureFactory.getGlowSprite(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      return new THREE.Points(geo, mat);
+    }
+  };
+
+  /* ============================================================================
+     7. A-FRAME ENGINE, META QUEST 3S CONTROLLERS & 3D VR FLOATING UI
+     ============================================================================ */
+  AFRAME.registerComponent('emotionscape-engine', {
+    init() {
+      FXPool.init(document.getElementById('fx-pool-container'));
+      if (this.el.renderer) {
+        this.el.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      }
+      const wristBtn = document.getElementById('vr-wrist-menu-btn');
+      if (wristBtn) {
+        wristBtn.addEventListener('click', () => VRUI.toggleMenu());
+      }
+    },
+    tick(time, timeDelta) {
+      if (AppState.paused) return;
+      const dt = Math.min(timeDelta / 1000, 0.05);
+      const t = time / 1000;
+      FXPool.tick(dt);
+      if (AppState.envTickFn) AppState.envTickFn(dt, t);
+    }
+  });
+
+  AFRAME.registerComponent('quest-controller', {
+    schema: { hand: { type: 'string', default: 'right' } },
+    init() {
+      const el = this.el;
+      const hand = this.data.hand;
+      this.axis = { x: 0, y: 0 };
+      this.prevWorldPos = new THREE.Vector3();
+      this.currWorldPos = new THREE.Vector3();
+      this.handVelocity = new THREE.Vector3();
+
+      el.addEventListener('thumbstickmoved', (evt) => {
+        this.axis.x = evt.detail.x;
+        this.axis.y = evt.detail.y;
+      });
+
+      const handleGrabDown = () => {
+        if (AppState.currentEnv !== 'stress' || AppState.heldObject || !AppState.rageHandlers) return;
+        const rc = el.components.raycaster;
+        if (!rc || !rc.intersectedEls || rc.intersectedEls.length === 0) return;
+        const target = rc.intersectedEls[0];
+        if (target && target._propData && !target._propData.broken && !target._propData.flying) {
+          AppState.rageHandlers.grabObject(target, hand);
+        }
+      };
+
+      const handleThrowUp = () => {
+        if (AppState.currentEnv === 'stress' && AppState.heldObject && AppState.heldByHand === hand && AppState.rageHandlers) {
+          const aim = new THREE.Vector3(0, 0, -1).applyQuaternion(el.object3D.getWorldQuaternion(new THREE.Quaternion()));
+          const swingBoost = this.handVelocity.clone().multiplyScalar(1.4);
+          const vel = aim.multiplyScalar(11.5).add(swingBoost);
+          vel.y += 1.6;
+          AppState.rageHandlers.throwHeldObjectForward(vel);
+        }
+      };
+
+      el.addEventListener('triggerdown', handleGrabDown);
+      el.addEventListener('gripdown', handleGrabDown);
+      el.addEventListener('triggerup', handleThrowUp);
+      el.addEventListener('gripup', handleThrowUp);
+
+      const toggleMenu = () => VRUI.toggleMenu();
+      el.addEventListener('bbuttondown', toggleMenu);
+      el.addEventListener('ybuttondown', toggleMenu);
+
+      // Optional A / X button teleportation onto flat ground (y = 0) within 12m
+      const handleTeleport = () => {
+        if (!AppState.inVR || AppState.paused || !AppState.currentEnv) return;
+        const origin = new THREE.Vector3();
+        el.object3D.getWorldPosition(origin);
+        const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(el.object3D.getWorldQuaternion(new THREE.Quaternion()));
+        if (dir.y >= -0.05) return; // Must point downward toward ground
+        const t = -origin.y / dir.y;
+        if (t > 1.0 && t < 12.0) {
+          const hit = origin.clone().addScaledVector(dir, t);
+          const rig = document.getElementById('rig');
+          rig.object3D.position.set(hit.x, 0, hit.z);
+          FXPool.spawnSparks(new THREE.Vector3(hit.x, 0.12, hit.z), '#7dd3fc', 8, 0.6);
+        }
+      };
+      el.addEventListener('abuttondown', handleTeleport);
+      el.addEventListener('xbuttondown', handleTeleport);
+    },
+    tick(time, timeDelta) {
+      if (!AppState.inVR || AppState.paused) return;
+      const dt = Math.min(timeDelta / 1000, 0.05);
+
+      // Track controller swing velocity for physical throwing
+      this.el.object3D.getWorldPosition(this.currWorldPos);
+      if (dt > 0.001) {
+        this.handVelocity.copy(this.currWorldPos).sub(this.prevWorldPos).divideScalar(dt);
+      }
+      this.prevWorldPos.copy(this.currWorldPos);
+
+      const rig = document.getElementById('rig');
+      if (!rig) return;
+
+      if (this.data.hand === 'left' && (Math.abs(this.axis.x) > 0.15 || Math.abs(this.axis.y) > 0.15)) {
+        const cam = document.getElementById('main-camera').object3D;
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+        forward.y = 0; forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+        rig.object3D.position.addScaledVector(forward, -this.axis.y * 2.6 * dt);
+        rig.object3D.position.addScaledVector(right, this.axis.x * 2.6 * dt);
+      }
+      if (this.data.hand === 'right' && Math.abs(this.axis.x) > 0.25) {
+        rig.object3D.rotation.y -= this.axis.x * 1.8 * dt;
+      }
+    }
+  });
+
+  const VRUI = {
+    root: null,
+    open: false,
+
+    buildInVRCheckIn() {
+      const root = document.getElementById('vr-ui-root');
+      this.root = root;
+      while (root.firstChild) root.removeChild(root.firstChild);
+
+      const camPos = new THREE.Vector3();
+      document.getElementById('main-camera').object3D.getWorldPosition(camPos);
+      root.setAttribute('position', `${camPos.x} ${camPos.y - 0.05} ${camPos.z - 2.1}`);
+
+      makeEl('a-plane', { width: '3.1', height: '1.85', material: 'shader: flat; color: #0c1326; opacity: 0.94; transparent: true' }, root);
+      makeEl('a-text', { value: 'How are you feeling today?', align: 'center', position: '0 0.76 0.02', width: '3.0', color: '#ffffff' }, root);
+      makeEl('a-text', { value: 'Select one or multiple emotions, or skip anytime.', align: 'center', position: '0 0.62 0.02', width: '2.0', color: '#b6c2dc' }, root);
+
+      EMOTIONS.forEach((emo, idx) => {
+        const col = idx % 4;
+        const row = Math.floor(idx / 4);
+        const x = -1.08 + col * 0.72;
+        const y = 0.36 - row * 0.25;
+        const selected = AppState.selectedEmotions.has(emo.id);
+        const card = makeEl('a-box', {
+          position: `${x} ${y} 0.03`, width: '0.66', height: '0.20', depth: '0.03',
+          material: `shader: flat; color: ${selected ? emo.accent : '#1e2948'}`,
+          class: 'interactive'
+        }, root);
+        makeEl('a-text', {
+          value: emo.name, align: 'center', position: '0 0 0.025', width: '1.45',
+          color: selected ? '#060913' : '#ffffff'
+        }, card);
+        card.addEventListener('click', () => {
+          if (AppState.selectedEmotions.has(emo.id)) AppState.selectedEmotions.delete(emo.id);
+          else AppState.selectedEmotions.add(emo.id);
+          this.buildInVRCheckIn();
+        });
+      });
+
+      const skipBtn = makeEl('a-box', { position: '-0.55 -0.72 0.03', width: '0.85', height: '0.18', depth: '0.03', material: 'shader: flat; color: #334155', class: 'interactive' }, root);
+      makeEl('a-text', { value: 'Skip', align: 'center', position: '0 0 0.025', width: '1.8', color: '#fff' }, skipBtn);
+      skipBtn.addEventListener('click', () => { VRUI.hide(); App.enterEnvironment('anxiety'); });
+
+      const contBtn = makeEl('a-box', { position: '0.55 -0.72 0.03', width: '0.95', height: '0.18', depth: '0.03', material: 'shader: flat; color: #4f46e5', class: 'interactive' }, root);
+      makeEl('a-text', { value: 'Continue', align: 'center', position: '0 0 0.025', width: '1.8', color: '#fff' }, contBtn);
+      contBtn.addEventListener('click', () => {
+        VRUI.hide();
+        const envs = App.getUniqueSelectedEnvs();
+        App.enterEnvironment(envs[0] || 'anxiety');
+      });
+
+      root.setAttribute('visible', 'true');
+      refreshRaycasters();
+    },
+
+    buildInVRMenu() {
+      const root = document.getElementById('vr-ui-root');
+      this.root = root;
+      while (root.firstChild) root.removeChild(root.firstChild);
+
+      const rig = document.getElementById('rig');
+      const cam = document.getElementById('main-camera');
+      const pos = new THREE.Vector3();
+      cam.object3D.getWorldPosition(pos);
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.object3D.getWorldQuaternion(new THREE.Quaternion()));
+      dir.y = 0; dir.normalize();
+      const target = pos.clone().addScaledVector(dir, 1.85);
+      root.setAttribute('position', `${target.x} ${pos.y - 0.1} ${target.z}`);
+      root.object3D.lookAt(pos.x, pos.y, pos.z);
+
+      makeEl('a-plane', { width: '1.7', height: '1.1', material: 'shader: flat; color: #0c1326; opacity: 0.92; transparent: true' }, root);
+      makeEl('a-text', { value: 'VR Menu (Press B/Y to close)', align: 'center', position: '0 0.42 0.02', width: '2.1', color: '#7dd3fc' }, root);
+
+      const actions = [
+        { label: 'Switch Emotion Space', y: 0.20, fn: () => this.buildInVRCheckIn() },
+        { label: AppState.audioState.muted ? 'Unmute Audio' : 'Mute Audio', y: 0.0, fn: () => { AppState.audioState.muted = !AppState.audioState.muted; AudioEngine.applyVolumes(); this.buildInVRMenu(); } },
+        { label: 'Restart Space', y: -0.20, fn: () => { this.hide(); App.enterEnvironment(AppState.currentEnv); } },
+        { label: 'Exit VR Mode', y: -0.40, fn: () => { const sc = document.getElementById('emotionscape-scene'); if (sc.exitVR) sc.exitVR(); } }
+      ];
+      actions.forEach(a => {
+        const b = makeEl('a-box', { position: `0 ${a.y} 0.03`, width: '1.25', height: '0.15', depth: '0.03', material: 'shader: flat; color: #1e2948', class: 'interactive' }, root);
+        makeEl('a-text', { value: a.label, align: 'center', position: '0 0 0.025', width: '1.9', color: '#ffffff' }, b);
+        b.addEventListener('click', a.fn);
+      });
+
+      root.setAttribute('visible', 'true');
+      refreshRaycasters();
+    },
+
+    toggleMenu() {
+      if (!AppState.inVR) return;
+      this.open = !this.open;
+      if (this.open) this.buildInVRMenu();
+      else this.hide();
+    },
+
+    hide() {
+      this.open = false;
+      const root = document.getElementById('vr-ui-root');
+      if (root) root.setAttribute('visible', 'false');
+    }
+  };
+
+  /* ============================================================================
+     8. UI MANAGER & APPLICATION CONTROLLER
+     ============================================================================ */
+  const UI = {
+    init() {
+      this._spawnWelcomeParticles();
+      this._renderEmotionCards();
+      this._bindEvents();
+    },
+
+    _spawnWelcomeParticles() {
+      const container = document.getElementById('welcome-particles');
+      for (let i = 0; i < 24; i++) {
+        const p = document.createElement('div');
+        p.className = 'w-particle';
+        const size = 3 + Math.random() * 6;
+        p.style.width = `${size}px`;
+        p.style.height = `${size}px`;
+        p.style.left = `${Math.random() * 100}%`;
+        p.style.animationDuration = `${10 + Math.random() * 14}s`;
+        p.style.animationDelay = `${-Math.random() * 15}s`;
+        container.appendChild(p);
+      }
+    },
+
+    _renderEmotionCards() {
+      const grid = document.getElementById('emotion-grid');
+      grid.innerHTML = '';
+      EMOTIONS.forEach(emo => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'emotion-card';
+        card.style.setProperty('--card-accent', emo.accent);
+        card.style.setProperty('--card-glow', emo.glow);
+        card.dataset.id = emo.id;
+        card.innerHTML = `
+          <div class="emotion-check">✓</div>
+          <div class="emotion-icon">${emo.icon}</div>
+          <div class="emotion-name">${emo.name}</div>
+          <div class="emotion-tag">${emo.tag}</div>
+        `;
+        card.addEventListener('click', () => {
+          if (AppState.selectedEmotions.has(emo.id)) {
+            AppState.selectedEmotions.delete(emo.id);
+            card.classList.remove('selected');
+          } else {
+            AppState.selectedEmotions.add(emo.id);
+            card.classList.add('selected');
+          }
+          this._updateSelectionSummary();
+        });
+        grid.appendChild(card);
+      });
+    },
+
+    _updateSelectionSummary() {
+      const info = document.getElementById('selection-info');
+      const count = AppState.selectedEmotions.size;
+      if (count === 0) {
+        info.innerHTML = 'Select one or multiple emotions, or skip to enter a calm sanctuary.';
+      } else {
+        const names = Array.from(AppState.selectedEmotions).map(id => EMOTIONS.find(e => e.id === id).name);
+        info.innerHTML = `Selected (${count}): <strong>${names.join(', ')}</strong>`;
+      }
+    },
+
+    showWelcome() {
+      document.getElementById('welcome-screen').classList.remove('hidden');
+      document.getElementById('checkin-modal').classList.remove('active');
+      document.getElementById('experience-hud').classList.remove('active');
+      this.closeAllOverlays();
+    },
+
+    showCheckIn() {
+      this.closeAllOverlays();
+      document.getElementById('checkin-modal').classList.add('active');
+    },
+
+    hideCheckIn() {
+      document.getElementById('checkin-modal').classList.remove('active');
+    },
+
+    showMultiChooser(uniqueEnvs) {
+      const list = document.getElementById('multi-space-options');
+      list.innerHTML = '';
+      uniqueEnvs.forEach(envId => {
+        const env = ENVIRONMENTS[envId];
+        const matchingNames = Array.from(AppState.selectedEmotions)
+          .filter(id => EMOTIONS.find(e => e.id === id).env === envId)
+          .map(id => EMOTIONS.find(e => e.id === id).name);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'space-option';
+        btn.innerHTML = `
+          <div>
+            <div style="font-weight:700; font-size:1rem; margin-bottom:3px;">${env.title}</div>
+            <div style="font-size:0.82rem; color:var(--text-secondary);">For: ${matchingNames.join(', ')} — ${env.subtitle}</div>
+          </div>
+          <span style="color:var(--accent-blue); font-weight:700;">Enter →</span>
+        `;
+        btn.addEventListener('click', () => {
+          document.getElementById('multi-chooser-modal').classList.remove('active');
+          App.enterEnvironment(envId);
+        });
+        list.appendChild(btn);
+      });
+      document.getElementById('multi-chooser-modal').classList.add('active');
+    },
+
+    setupExperienceHUD(envId) {
+      const env = ENVIRONMENTS[envId];
+      document.getElementById('hud-space-title').textContent = env.title;
+
+      // Multi-emotion switcher pills
+      const pills = document.getElementById('hud-emotion-pills');
+      pills.innerHTML = '';
+      const uniqueEnvs = App.getUniqueSelectedEnvs();
+      uniqueEnvs.forEach(eId => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = `emotion-pill ${eId === envId ? 'active-space' : ''}`;
+        pill.textContent = ENVIRONMENTS[eId].title;
+        pill.addEventListener('click', () => {
+          if (eId !== AppState.currentEnv) App.enterEnvironment(eId);
+        });
+        pills.appendChild(pill);
+      });
+
+      // Activity panel per environment
+      document.getElementById('activity-title').textContent = env.subtitle;
+      document.getElementById('activity-desc').textContent = env.intro;
+      const stat = document.getElementById('activity-stat');
+      stat.style.display = 'none';
+      const ctrls = document.getElementById('activity-controls');
+      ctrls.innerHTML = '';
+
+      if (envId === 'stress') {
+        stat.style.display = 'block';
+        stat.textContent = 'Tension Released: 0 items';
+        this._addActBtn(ctrls, 'Restock Props', () => AppState.rageHandlers && AppState.rageHandlers.restock());
+        this._addActBtn(ctrls, 'Throw Held (Space)', () => AppState.rageHandlers && AppState.rageHandlers.throwHeldObjectForward());
+        this._addActBtn(ctrls, 'Soften Lights & End', () => AppState.rageHandlers && AppState.rageHandlers.soften(), 'btn-emerald');
+      } else if (envId === 'anxiety') {
+        const bBtn = this._addActBtn(ctrls, 'Optional Breathing Orb', () => {
+          const on = AppState.anxietyControls && AppState.anxietyControls.toggleBreathing();
+          bBtn.textContent = on ? 'Hide Breathing Orb' : 'Optional Breathing Orb';
+        });
+        this._addActBtn(ctrls, 'Trigger Shooting Star', () => AppState.anxietyControls && AppState.anxietyControls.triggerShootingStar());
+        const softBtn = this._addActBtn(ctrls, 'Soft Audio', () => {
+          AppState.audioState.musicVol = AppState.audioState.musicVol > 0.4 ? 0.3 : 0.7;
+          softBtn.textContent = AppState.audioState.musicVol <= 0.35 ? 'Normal Audio' : 'Soft Audio';
+          AudioEngine.applyVolumes();
+        });
+      } else if (envId === 'depression') {
+        this._addActBtn(ctrls, 'Gentle Step Forward', () => {
+          const rig = document.getElementById('rig');
+          const cam = document.getElementById('main-camera').object3D;
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+          fwd.y = 0; fwd.normalize();
+          rig.object3D.position.addScaledVector(fwd, 1.8);
+        });
+        this._addActBtn(ctrls, 'Return to Path', () => document.getElementById('rig').object3D.position.set(0, 0, 0));
+      } else if (envId === 'loneliness') {
+        stat.style.display = 'block';
+        stat.textContent = 'Lanterns Released: 0 / 10';
+        this._addActBtn(ctrls, 'Release Next Lantern', () => AppState.lanternHandlers && AppState.lanternHandlers.releaseSelected(), 'btn-gold');
+      } else if (envId === 'panic') {
+        this._addActBtn(ctrls, 'Start 5-4-3-2-1 Grounding', () => AppState.panicHandlers && AppState.panicHandlers.startGrounding(), 'btn-primary');
+      } else if (envId === 'anger') {
+        stat.style.display = 'block';
+        stat.textContent = 'Energy Transformed: 0 / 7 spheres';
+      }
+
+      document.getElementById('experience-hud').classList.add('active');
+      document.getElementById('activity-panel').classList.remove('minimized');
+      document.getElementById('btn-toggle-activity').textContent = 'Hide';
+    },
+
+    _addActBtn(parent, label, fn, extraClass = '') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `btn btn-sm ${extraClass}`;
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      parent.appendChild(b);
+      return b;
+    },
+
+    updateActivityStat(text) {
+      const stat = document.getElementById('activity-stat');
+      stat.style.display = 'block';
+      stat.textContent = text;
+    },
+
+    showToast(text, buttons = []) {
+      document.getElementById('story-quote').textContent = text;
+      const act = document.getElementById('story-actions');
+      act.innerHTML = '';
+      buttons.forEach(b => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn btn-sm ${b.primary ? 'btn-gold' : ''}`;
+        btn.textContent = b.label;
+        btn.addEventListener('click', b.fn);
+        act.appendChild(btn);
+      });
+      document.getElementById('story-toast').classList.add('visible');
+    },
+
+    hideToast() {
+      document.getElementById('story-toast').classList.remove('visible');
+    },
+
+    showEnding(envId) {
+      const env = ENVIRONMENTS[envId];
+      document.getElementById('ending-badge').textContent = env.title.toUpperCase();
+      document.getElementById('ending-message').textContent = `"${env.ending}"`;
+      const actions = document.getElementById('ending-actions');
+      actions.innerHTML = '';
+
+      if (env.peacefulFollowup) {
+        this._addActBtn(actions, 'Enter Starlit Sanctuary', () => {
+          document.getElementById('ending-modal').classList.remove('active');
+          App.enterEnvironment('anxiety');
+        }, 'btn-primary');
+      }
+      this._addActBtn(actions, 'Choose Another Emotion', () => {
+        document.getElementById('ending-modal').classList.remove('active');
+        this.showCheckIn();
+      });
+      this._addActBtn(actions, 'Continue Exploring Here', () => {
+        document.getElementById('ending-modal').classList.remove('active');
+      });
+      this._addActBtn(actions, 'Main Menu', () => {
+        document.getElementById('ending-modal').classList.remove('active');
+        App.returnToWelcome();
+      }, 'btn-ghost');
+
+      document.getElementById('ending-modal').classList.add('active');
+    },
+
+    closeAllOverlays() {
+      document.querySelectorAll('.overlay-modal').forEach(m => m.classList.remove('active'));
+      document.getElementById('multi-chooser-modal').classList.remove('active');
+    },
+
+    _bindEvents() {
+      // Welcome
+      document.getElementById('btn-explore').addEventListener('click', () => {
+        AudioEngine.init();
+        this.showCheckIn();
+      });
+      document.getElementById('btn-welcome-vr').addEventListener('click', () => App.toggleVR());
+      document.getElementById('btn-welcome-controls').addEventListener('click', () => document.getElementById('controls-modal').classList.add('active'));
+      document.getElementById('btn-welcome-audio').addEventListener('click', () => document.getElementById('audio-modal').classList.add('active'));
+      document.getElementById('btn-welcome-safety').addEventListener('click', () => document.getElementById('safety-modal').classList.add('active'));
+
+      // Check-in
+      document.getElementById('btn-checkin-back').addEventListener('click', () => this.hideCheckIn());
+      document.getElementById('btn-checkin-skip').addEventListener('click', () => {
+        this.hideCheckIn();
+        App.enterEnvironment('anxiety');
+      });
+      document.getElementById('btn-checkin-continue').addEventListener('click', () => App.handleCheckInContinue());
+
+      // Multi-chooser
+      document.getElementById('btn-multi-back').addEventListener('click', () => {
+        document.getElementById('multi-chooser-modal').classList.remove('active');
+        this.showCheckIn();
+      });
+
+      // HUD Top Bar
+      document.getElementById('btn-hud-home').addEventListener('click', () => App.returnToWelcome());
+      document.getElementById('btn-hud-emotions').addEventListener('click', () => this.showCheckIn());
+      document.getElementById('btn-hud-pause').addEventListener('click', () => App.togglePause(true));
+      document.getElementById('btn-hud-audio').addEventListener('click', () => document.getElementById('audio-modal').classList.add('active'));
+      document.getElementById('btn-hud-controls').addEventListener('click', () => document.getElementById('controls-modal').classList.add('active'));
+      document.getElementById('btn-hud-restart').addEventListener('click', () => App.enterEnvironment(AppState.currentEnv));
+      document.getElementById('btn-hud-complete').addEventListener('click', () => this.showEnding(AppState.currentEnv));
+      document.getElementById('btn-hud-vr').addEventListener('click', () => App.toggleVR());
+
+      document.getElementById('btn-toggle-activity').addEventListener('click', () => {
+        const p = document.getElementById('activity-panel');
+        p.classList.toggle('minimized');
+        document.getElementById('btn-toggle-activity').textContent = p.classList.contains('minimized') ? 'Show Guide' : 'Hide';
+      });
+
+      // Audio Modal
+      const mSlider = document.getElementById('slider-music-vol');
+      const sSlider = document.getElementById('slider-sfx-vol');
+      mSlider.addEventListener('input', (e) => {
+        AppState.audioState.musicVol = e.target.value / 100;
+        document.getElementById('val-music-vol').textContent = `${e.target.value}%`;
+        AudioEngine.applyVolumes();
+      });
+      sSlider.addEventListener('input', (e) => {
+        AppState.audioState.sfxVol = e.target.value / 100;
+        document.getElementById('val-sfx-vol').textContent = `${e.target.value}%`;
+        AudioEngine.applyVolumes();
+      });
+      document.getElementById('btn-audio-mute').addEventListener('click', (e) => {
+        AppState.audioState.muted = !AppState.audioState.muted;
+        e.target.textContent = AppState.audioState.muted ? 'Unmute All' : 'Mute All';
+        AudioEngine.applyVolumes();
+      });
+      document.getElementById('btn-audio-pause').addEventListener('click', (e) => {
+        AppState.audioState.paused = !AppState.audioState.paused;
+        e.target.textContent = AppState.audioState.paused ? 'Resume Audio' : 'Pause Audio';
+        AudioEngine.applyVolumes();
+      });
+      document.getElementById('btn-audio-close').addEventListener('click', () => document.getElementById('audio-modal').classList.remove('active'));
+
+      // Pause Modal
+      document.getElementById('btn-pause-resume').addEventListener('click', () => App.togglePause(false));
+      document.getElementById('btn-pause-restart').addEventListener('click', () => { App.togglePause(false); App.enterEnvironment(AppState.currentEnv); });
+      document.getElementById('btn-pause-emotions').addEventListener('click', () => { App.togglePause(false); this.showCheckIn(); });
+      document.getElementById('btn-pause-audio').addEventListener('click', () => document.getElementById('audio-modal').classList.add('active'));
+      document.getElementById('btn-pause-safety').addEventListener('click', () => document.getElementById('safety-modal').classList.add('active'));
+      document.getElementById('btn-pause-home').addEventListener('click', () => { App.togglePause(false); App.returnToWelcome(); });
+
+      // Controls & Safety close
+      document.getElementById('btn-controls-close').addEventListener('click', () => document.getElementById('controls-modal').classList.remove('active'));
+      document.getElementById('btn-safety-close').addEventListener('click', () => document.getElementById('safety-modal').classList.remove('active'));
+    }
+  };
+
+  const App = {
+    init() {
+      UI.init();
+      this.loadWelcomeVoid();
+      this._bindGlobalControls();
+      this._bindVRLifecycle();
+    },
+
+    getUniqueSelectedEnvs() {
+      const envs = [];
+      AppState.selectedEmotions.forEach(id => {
+        const e = EMOTIONS.find(em => em.id === id);
+        if (e && !envs.includes(e.env)) envs.push(e.env);
+      });
+      return envs;
+    },
+
+    handleCheckInContinue() {
+      if (AppState.selectedEmotions.size === 0) {
+        UI.hideCheckIn();
+        this.enterEnvironment('anxiety');
+        return;
+      }
+      const uniqueEnvs = this.getUniqueSelectedEnvs();
+      UI.hideCheckIn();
+      if (uniqueEnvs.length === 1) {
+        this.enterEnvironment(uniqueEnvs[0]);
+      } else {
+        UI.showMultiChooser(uniqueEnvs);
+      }
+    },
+
+    loadWelcomeVoid() {
+      this._cleanupWorld();
+      const container = document.getElementById('world-container');
+      AppState.envTickFn = Environments.buildWelcomeVoid(container);
+    },
+
+    async enterEnvironment(envId) {
+      if (!ENVIRONMENTS[envId]) envId = 'anxiety';
+      const curtain = document.getElementById('transition-curtain');
+      document.getElementById('curtain-text').textContent = `Entering ${ENVIRONMENTS[envId].title}...`;
+      curtain.classList.add('active');
+
+      await new Promise(r => setTimeout(r, 620));
+
+      document.getElementById('welcome-screen').classList.add('hidden');
+      UI.closeAllOverlays();
+      UI.hideToast();
+
+      this._cleanupWorld();
+      AppState.currentEnv = envId;
+
+      // Reset rig position safely
+      const rig = document.getElementById('rig');
+      rig.object3D.position.set(0, 0, 0);
+      rig.object3D.rotation.set(0, 0, 0);
+
+      // Build requested 3D environment lazily
+      const container = document.getElementById('world-container');
+      if (envId === 'stress') AppState.envTickFn = Environments.buildRageRoom(container);
+      else if (envId === 'anxiety') AppState.envTickFn = Environments.buildStarlitSanctuary(container);
+      else if (envId === 'depression') AppState.envTickFn = Environments.buildLivingPark(container);
+      else if (envId === 'loneliness') AppState.envTickFn = Environments.buildLanternOfHope(container);
+      else if (envId === 'panic') AppState.envTickFn = Environments.buildQuietHorizon(container);
+      else if (envId === 'anger') AppState.envTickFn = Environments.buildFlowingEnergy(container);
+
+      // Inject secondary elements if multiple emotions selected
+      Environments.applySecondaryModifiers(container, envId, Array.from(AppState.selectedEmotions));
+      refreshRaycasters();
+
+      // Start procedural soundtrack (adapted to primary + secondary emotions) + HUD
+      const secondaryEnvs = this.getUniqueSelectedEnvs().filter(e => e !== envId);
+      AudioEngine.startEnvironment(envId, secondaryEnvs);
+      UI.setupExperienceHUD(envId);
+
+      setTimeout(() => curtain.classList.remove('active'), 320);
+    },
+
+    async returnToWelcome() {
+      const curtain = document.getElementById('transition-curtain');
+      document.getElementById('curtain-text').textContent = 'Returning to Welcome...';
+      curtain.classList.add('active');
+      await new Promise(r => setTimeout(r, 550));
+
+      AudioEngine.stopAllEnvironmentAudio();
+      this.loadWelcomeVoid();
+      AppState.currentEnv = null;
+      UI.hideToast();
+      UI.showWelcome();
+      setTimeout(() => curtain.classList.remove('active'), 300);
+    },
+
+    _cleanupWorld() {
+      AppState.envTickFn = null;
+      AppState.heldObject = null;
+      AppState.heldByHand = null;
+      FXPool.resetAll();
+      const sceneEl = document.getElementById('emotionscape-scene');
+      sceneEl.removeAttribute('fog');
+
+      const container = document.getElementById('world-container');
+      // Dispose Three.js geometries/materials created directly
+      container.object3D.traverse(obj => {
+        if (obj.geometry && obj.type === 'Points') obj.geometry.dispose();
+        if (obj.material && obj.type === 'Points') obj.material.dispose();
+      });
+      while (container.firstChild) container.removeChild(container.firstChild);
+    },
+
+    togglePause(forceState) {
+      const next = typeof forceState === 'boolean' ? forceState : !AppState.paused;
+      AppState.paused = next;
+      AudioEngine.applyVolumes();
+      const modal = document.getElementById('pause-modal');
+      if (next && AppState.currentEnv) modal.classList.add('active');
+      else modal.classList.remove('active');
+    },
+
+    toggleVR() {
+      const sc = document.getElementById('emotionscape-scene');
+      AudioEngine.init();
+      if (AppState.inVR) {
+        if (sc.exitVR) sc.exitVR();
+        return;
+      }
+      if (!navigator.xr) {
+        UI.showToast('WebXR VR hardware was not detected in this browser. Desktop Mouse + Keyboard mode is active and ready!', [
+          { label: 'Okay', fn: () => UI.hideToast() }
+        ]);
+        // Also alert on welcome screen if HUD hidden
+        if (!AppState.currentEnv) {
+          alert('WebXR VR headset not detected in this browser. Open this file in the Meta Quest 3S browser to enter VR, or click "EXPLORE YOUR EMOTIONS" for full Desktop mode.');
+        }
+        return;
+      }
+      if (sc.enterVR) {
+        sc.enterVR().catch(() => {
+          alert('Unable to start WebXR session. Make sure you are on HTTPS or localhost in the Meta Quest 3S browser.');
+        });
+      }
+    },
+
+    _bindGlobalControls() {
+      // Subtle 3D tilt depth on floating check-in panel
+      const checkinModal = document.getElementById('checkin-modal');
+      const checkinPanel = checkinModal.querySelector('.checkin-panel');
+      checkinModal.addEventListener('mousemove', (e) => {
+        if (!checkinModal.classList.contains('active')) return;
+        const rx = ((e.clientY / window.innerHeight) - 0.5) * -4;
+        const ry = ((e.clientX / window.innerWidth) - 0.5) * 4;
+        checkinPanel.style.transform = `perspective(1200px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      });
+      checkinModal.addEventListener('mouseleave', () => {
+        checkinPanel.style.transform = '';
+      });
+
+      // ESC to close modals or toggle pause
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const openOverlays = Array.from(document.querySelectorAll('.overlay-modal.active'));
+          if (openOverlays.length > 0) {
+            openOverlays.forEach(m => m.classList.remove('active'));
+            if (AppState.paused) this.togglePause(false);
+            return;
+          }
+          if (document.getElementById('checkin-modal').classList.contains('active')) {
+            UI.hideCheckIn();
+            return;
+          }
+          if (AppState.currentEnv) {
+            this.togglePause();
+          }
+        } else if (e.code === 'Space' && AppState.currentEnv && !AppState.paused) {
+          if (AppState.currentEnv === 'stress' && AppState.heldObject && AppState.rageHandlers) {
+            e.preventDefault();
+            AppState.rageHandlers.throwHeldObjectForward();
+          } else if (AppState.currentEnv === 'loneliness' && AppState.lanternHandlers) {
+            e.preventDefault();
+            AppState.lanternHandlers.releaseSelected();
+          } else if (AppState.currentEnv === 'panic' && AppState.panicHandlers) {
+            e.preventDefault();
+            AppState.panicHandlers.startGrounding();
+          }
+        }
+      });
+
+      // Desktop: click anywhere on canvas while holding a Rage Room prop (without dragging) to throw
+      let downPos = null;
+      const sceneEl = document.getElementById('emotionscape-scene');
+      sceneEl.addEventListener('mousedown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+      sceneEl.addEventListener('mouseup', (e) => {
+        if (!downPos || AppState.inVR || AppState.paused) return;
+        const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (moved < 6 && AppState.currentEnv === 'stress' && AppState.heldObject && AppState.rageHandlers) {
+          // Slight defer so specific target/prop click listeners run first if hit
+          setTimeout(() => {
+            if (AppState.heldObject) AppState.rageHandlers.throwHeldObjectForward();
+          }, 20);
+        }
+      });
+
+      // Desktop Mouse Wheel subtle zoom
+      window.addEventListener('wheel', (e) => {
+        if (!AppState.currentEnv || AppState.inVR || AppState.paused) return;
+        const cam = document.getElementById('main-camera');
+        const fov = parseFloat(cam.getAttribute('fov') || 72);
+        const nextFov = Math.max(52, Math.min(88, fov + (e.deltaY > 0 ? 2.5 : -2.5)));
+        cam.setAttribute('fov', nextFov);
+      }, { passive: true });
+
+      // Pause updates cleanly when tab hidden
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && AppState.currentEnv && !AppState.paused) {
+          AudioEngine.applyVolumes();
+        }
+      });
+    },
+
+    _bindVRLifecycle() {
+      const sc = document.getElementById('emotionscape-scene');
+      sc.addEventListener('enter-vr', () => {
+        AppState.inVR = true;
+        document.getElementById('btn-hud-vr').textContent = 'Exit VR';
+        if (!AppState.currentEnv) {
+          VRUI.buildInVRCheckIn();
+        }
+      });
+      sc.addEventListener('exit-vr', () => {
+        AppState.inVR = false;
+        VRUI.hide();
+        document.getElementById('btn-hud-vr').textContent = 'VR';
+      });
+    }
+  };
+
+  window.addEventListener('DOMContentLoaded', () => App.init());
+})();
+</script>
+</body>
+</html>
